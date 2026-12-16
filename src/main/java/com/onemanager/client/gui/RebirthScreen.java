@@ -5,6 +5,7 @@ import com.onemanager.OneManager;
 import com.onemanager.client.ClientPacketHandler;
 import com.onemanager.client.gui.components.EditBoxComponent;
 import com.onemanager.client.gui.components.MultiLineEditBoxComponent;
+import com.onemanager.api.OneManagerNpcBridge;
 import com.onemanager.data.CharacterWorldData;
 import com.onemanager.data.RebirthMode;
 import com.onemanager.faction.FactionData;
@@ -311,8 +312,8 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
             causeBox = null;
         }
 
-        // 7. Faction selection (ONLY for LIFE_STRUCTURE and NEW_DESTINY)
-        if (mode == RebirthMode.LIFE_STRUCTURE || mode == RebirthMode.NEW_DESTINY) {
+        // 7. Faction selection (ONLY for LIFE_STRUCTURE and NEW_DESTINY when OneTrade is loaded)
+        if ((mode == RebirthMode.LIFE_STRUCTURE || mode == RebirthMode.NEW_DESTINY) && OneManagerNpcBridge.isOneTradeLoaded()) {
             buildFactionSelectorSection(form, fieldW);
         }
 
@@ -646,7 +647,7 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
             return;
         }
 
-        if (mode == RebirthMode.LIFE_STRUCTURE || mode == RebirthMode.NEW_DESTINY) {
+        if ((mode == RebirthMode.LIFE_STRUCTURE || mode == RebirthMode.NEW_DESTINY) && OneManagerNpcBridge.isOneTradeLoaded()) {
             if (createNewFaction) {
                 if (newFactionName.trim().isEmpty()) {
                     errorLabel.text(Component.literal("Укажите название новой фракции!"));

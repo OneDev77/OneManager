@@ -27,8 +27,12 @@ import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
 import io.wispforest.owo.ui.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -589,7 +593,7 @@ public final class InfluenceBoardPanelBuilder {
         fieldsBox.child(createDossierRow("Имя:", villager.getName(), 0xFFFFFFFF));
         fieldsBox.child(createDossierRow("Профессия:", villager.getProfession(), 0xFFD6DCE8));
         fieldsBox.child(createDossierRow("Ранг:", villager.formatRank(), theme.dominantGlowArgb()));
-        fieldsBox.child(createDossierRow("Доход в неделю:", villager.getWeeklyIncome() + " $PR", 0xFF8BE28B));
+        fieldsBox.child(createIncomeMarkerRow(villager));
         fieldsBox.child(createDossierRow("Локация:", villager.getLocation(), 0xFFD6DCE8));
         fieldsBox.child(createDossierRow("Дата вербовки:", recruitedDateText, recruited ? 0xFFD6DCE8 : 0xFF9AA2B2));
         fieldsBox.child(createDossierRow("Дней завербован:", daysText, recruited ? 0xFF8BE28B : 0xFF9AA2B2));
@@ -630,6 +634,48 @@ public final class InfluenceBoardPanelBuilder {
         LabelComponent valLbl = Components.label(Component.literal(value).withColor(valueArgb));
         valLbl.maxWidth(136);
         row.child(valLbl);
+        return row;
+    }
+
+    public static ItemStack resolveIncomeIconStack(NpcVillagerEntry villager) {
+        if (villager == null) {
+            return new ItemStack(com.oneshop.item.ModItems.SPROTA.get());
+        }
+        return switch (villager.getIncomeType()) {
+            case SPROTA -> new ItemStack(com.oneshop.item.ModItems.SPROTA.get());
+            case STATE_BRAND -> new ItemStack(com.onemanager.item.ModItems.STATE_BRAND.get());
+            case ITEM -> {
+                ResourceLocation rl = ResourceLocation.tryParse(villager.getIncomeItemId());
+                Item item = rl != null ? BuiltInRegistries.ITEM.get(rl) : Items.EMERALD;
+                yield new ItemStack(item == Items.AIR ? Items.EMERALD : item);
+            }
+        };
+    }
+
+    private static FlowLayout createIncomeMarkerRow(NpcVillagerEntry villager) {
+        FlowLayout row = Containers.horizontalFlow(Sizing.fill(100), Sizing.content());
+        row.verticalAlignment(VerticalAlignment.CENTER);
+        row.gap(6);
+
+        LabelComponent keyLbl = Components.label(Component.literal("Доход / цикл:").withStyle(ChatFormatting.GRAY));
+        keyLbl.sizing(Sizing.fixed(92), Sizing.content());
+        keyLbl.maxWidth(92);
+        row.child(keyLbl);
+
+        FlowLayout valRow = Containers.horizontalFlow(Sizing.fixed(136), Sizing.content());
+        valRow.verticalAlignment(VerticalAlignment.CENTER);
+        valRow.gap(4);
+
+        io.wispforest.owo.ui.component.ItemComponent ic = Components.item(resolveIncomeIconStack(villager));
+        ic.sizing(Sizing.fixed(12), Sizing.fixed(12));
+        valRow.child(ic);
+
+        LabelComponent valLbl = Components.label(
+                Component.literal(villager.formatIncomeMarkerText()).withColor(0xFF8BE28B)
+        );
+        valLbl.maxWidth(118);
+        valRow.child(valLbl);
+        row.child(valRow);
         return row;
     }
 

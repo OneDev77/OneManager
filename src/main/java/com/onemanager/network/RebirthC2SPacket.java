@@ -1,6 +1,7 @@
 package com.onemanager.network;
 
 import com.onemanager.OneManager;
+import com.onemanager.api.OneManagerNpcBridge;
 import com.onemanager.data.ActiveCharacter;
 import com.onemanager.data.CharacterWorldData;
 import com.onemanager.data.DeadCharacter;
@@ -197,9 +198,10 @@ public record RebirthC2SPacket(
             return;
         }
 
+        boolean requireFaction = OneManagerNpcBridge.isOneTradeLoaded();
         UUID currentFactionId = playerData.getFactionUuid();
-        FactionData targetFaction = validateAndResolveFaction(player, worldData, msg, currentFactionId, true);
-        if (targetFaction == null) {
+        FactionData targetFaction = requireFaction ? validateAndResolveFaction(player, worldData, msg, currentFactionId, true) : null;
+        if (requireFaction && targetFaction == null) {
             return;
         }
 
@@ -211,15 +213,22 @@ public record RebirthC2SPacket(
         boolean preserveBurden = playerData.hasActiveCharacter() && playerData.getActiveCharacter().isStatusBurden();
         ActiveCharacter newChar = new ActiveCharacter(newName, newAge, newRace, newAppearance, newDescription, System.currentTimeMillis(), preserveBurden, currentGameTime);
         playerData.setActiveCharacter(newChar);
-        worldData.assignPlayerToFaction(player.getUUID(), targetFaction.getId(), player.server);
+        if (targetFaction != null) {
+            worldData.assignPlayerToFaction(player.getUUID(), targetFaction.getId(), player.server);
+        }
         worldData.setDirty();
 
         NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
 
-        player.sendSystemMessage(Component.literal("Данные персонажа и фракция («" + targetFaction.getName() + "») успешно сохранены!")
-                .withStyle(ChatFormatting.GREEN));
+        if (targetFaction != null) {
+            player.sendSystemMessage(Component.literal("Данные персонажа и фракция («" + targetFaction.getName() + "») успешно сохранены!")
+                    .withStyle(ChatFormatting.GREEN));
+        } else {
+            player.sendSystemMessage(Component.literal("Данные персонажа успешно обновлены!")
+                    .withStyle(ChatFormatting.GREEN));
+        }
         OneManager.LOGGER.info("Player {} ({}) rewrote character via Life Structure: name='{}', faction='{}'",
-                player.getName().getString(), player.getUUID(), newName, targetFaction.getName());
+                player.getName().getString(), player.getUUID(), newName, targetFaction != null ? targetFaction.getName() : "none");
     }
 
     private static void handleNewDestiny(
@@ -234,9 +243,10 @@ public record RebirthC2SPacket(
             return;
         }
 
+        boolean requireFaction = OneManagerNpcBridge.isOneTradeLoaded();
         // Validate faction choice BEFORE wiping any player data
-        FactionData targetFaction = validateAndResolveFaction(player, worldData, msg, null, false);
-        if (targetFaction == null) {
+        FactionData targetFaction = requireFaction ? validateAndResolveFaction(player, worldData, msg, null, false) : null;
+        if (requireFaction && targetFaction == null) {
             return;
         }
 
@@ -270,16 +280,25 @@ public record RebirthC2SPacket(
         long currentGameTime = player.serverLevel().getGameTime();
         ActiveCharacter newChar = new ActiveCharacter(newName, newAge, newRace, newAppearance, newDescription, System.currentTimeMillis(), false, currentGameTime);
         playerData.setActiveCharacter(newChar);
-        playerData.setFaction(targetFaction.getId(), targetFaction.getName());
-        worldData.cleanupFactionIfEmpty(oldFactionId, targetFaction.getId(), player.server);
+        if (targetFaction != null) {
+            playerData.setFaction(targetFaction.getId(), targetFaction.getName());
+            worldData.cleanupFactionIfEmpty(oldFactionId, targetFaction.getId(), player.server);
+        } else {
+            worldData.cleanupFactionIfEmpty(oldFactionId, null, player.server);
+        }
         worldData.setDirty();
 
         NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
 
-        player.sendSystemMessage(Component.literal("Новая Судьба началась! Персонаж «" + newName + "» вступил во фракцию «" + targetFaction.getName() + "».")
-                .withStyle(ChatFormatting.GREEN));
+        if (targetFaction != null) {
+            player.sendSystemMessage(Component.literal("Новая Судьба началась! Персонаж «" + newName + "» вступил во фракцию «" + targetFaction.getName() + "».")
+                    .withStyle(ChatFormatting.GREEN));
+        } else {
+            player.sendSystemMessage(Component.literal("Новая Судьба началась! Создан персонаж «" + newName + "».")
+                    .withStyle(ChatFormatting.GREEN));
+        }
         OneManager.LOGGER.info("Player {} ({}) started New Destiny: name='{}', faction='{}'",
-                player.getName().getString(), player.getUUID(), newName, targetFaction.getName());
+                player.getName().getString(), player.getUUID(), newName, targetFaction != null ? targetFaction.getName() : "none");
     }
 
     private static FactionData validateAndResolveFaction(

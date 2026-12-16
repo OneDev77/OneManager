@@ -166,7 +166,7 @@ public class CharacterWorldData extends SavedData {
             }
         } catch (Exception ignored) {
         }
-        worldData.ensureTestFactionsSeeded();
+        worldData.purgeStubNpcVillagers();
         return worldData;
     }
 
@@ -268,16 +268,58 @@ public class CharacterWorldData extends SavedData {
         }
     }
 
+    /**
+     * Stub villager seeding is disabled: only custom villagers registered by OneTrade are kept.
+     */
     public void ensureTestFactionsSeeded() {
-        if (!factionsSeeded && factions.isEmpty()) {
-            FactionManager.seedInitialTestFactions(this);
-            setDirty();
-            return;
+        purgeStubNpcVillagers();
+    }
+
+    /**
+     * Removes legacy dummy/stub NPC villagers (customVillager == false) and unpopulated legacy test factions,
+     * and recalculates all faction and settlement NPC counters solely from live custom villagers.
+     */
+    public void purgeStubNpcVillagers() {
+        boolean removedAny = npcVillagers.removeIf(v -> v == null || !v.isCustomVillager());
+        // Remove unpopulated legacy seeded test factions (11111111-1111-4111-8111-111111111101..104)
+        boolean removedFactions = false;
+        for (UUID fid : new java.util.ArrayList<>(factions.keySet())) {
+            String s = fid.toString();
+            if (s.startsWith("11111111-1111-4111-8111-11111111110")
+                    && FactionManager.getPlayerMemberCount(this, fid) == 0) {
+                factions.remove(fid);
+                removedFactions = true;
+            }
         }
-        if (npcVillagers.isEmpty() && (!factions.isEmpty() || totalNpcPopulation > 0)) {
-            FactionManager.seedNpcVillagersMatchingCounts(this);
+        if (removedAny || removedFactions
+                || (npcVillagers.isEmpty() && (totalNpcPopulation > 0 || neutralNpcCount > 0 || hasAnyNonZeroRecruitedCount()))) {
+            recalculateNpcCountsFromEntries();
             setDirty();
         }
+    }
+
+    private boolean hasAnyNonZeroRecruitedCount() {
+        for (FactionData f : factions.values()) {
+            if (f.getRecruitedNpcCount() > 0) return true;
+        }
+        return false;
+    }
+
+    public void recalculateNpcCountsFromEntries() {
+        Map<UUID, Integer> counts = new java.util.HashMap<>();
+        int neutral = 0;
+        for (NpcVillagerEntry v : npcVillagers) {
+            if (v.getFactionId() != null && factions.containsKey(v.getFactionId())) {
+                counts.merge(v.getFactionId(), 1, Integer::sum);
+            } else {
+                neutral++;
+            }
+        }
+        for (FactionData f : factions.values()) {
+            f.setRecruitedNpcCount(counts.getOrDefault(f.getId(), 0));
+        }
+        this.neutralNpcCount = neutral;
+        this.totalNpcPopulation = npcVillagers.size();
     }
 
     public void reseedTestFactions(@Nullable MinecraftServer server) {
@@ -291,7 +333,7 @@ public class CharacterWorldData extends SavedData {
         for (PlayerCharacterData pd : players.values()) {
             pd.clearFaction();
         }
-        FactionManager.seedInitialTestFactions(this);
+        recalculateNpcCountsFromEntries();
         setDirty();
     }
 

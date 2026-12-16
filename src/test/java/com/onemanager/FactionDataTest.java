@@ -1,5 +1,6 @@
 package com.onemanager;
 
+import com.onemanager.api.OneManagerNpcBridge;
 import com.onemanager.client.gui.components.SpotlightHoverEffect;
 import com.onemanager.client.gui.faction.FactionColorTheme;
 import com.onemanager.data.ActiveCharacter;
@@ -71,7 +72,14 @@ public class FactionDataTest {
     @Test
     public void testSeededTestFactionsAndInfluenceMath() {
         CharacterWorldData worldData = new CharacterWorldData();
+        // Production defaults start clean with 0 stub villagers
         worldData.ensureTestFactionsSeeded();
+        assertEquals(0, worldData.getTotalNpcPopulation());
+        assertEquals(0, worldData.getNeutralNpcCount());
+        assertTrue(worldData.getNpcVillagers().isEmpty());
+
+        // Explicit test fixture seeding verifies influence percentage math
+        FactionManager.seedInitialTestFactions(worldData);
 
         assertEquals(20, worldData.getTotalNpcPopulation());
         assertEquals(2, worldData.getNeutralNpcCount());
@@ -105,7 +113,7 @@ public class FactionDataTest {
     @Test
     public void testEmptyFactionAutoDeletionConservesPopulation() {
         CharacterWorldData worldData = new CharacterWorldData();
-        worldData.ensureTestFactionsSeeded();
+        FactionManager.seedInitialTestFactions(worldData);
 
         FactionData custom = worldData.createFaction("Временная", "Тест", "", "Тестовая", 0x112233);
         assertNotNull(custom);
@@ -163,7 +171,7 @@ public class FactionDataTest {
     @Test
     public void testReputationFactionInfluenceIntegration() {
         CharacterWorldData worldData = new CharacterWorldData();
-        worldData.ensureTestFactionsSeeded();
+        FactionManager.seedInitialTestFactions(worldData);
 
         UUID p1 = UUID.randomUUID();
         UUID p2 = UUID.randomUUID();
@@ -238,33 +246,45 @@ public class FactionDataTest {
         assertEquals("Новичок (1)", NpcVillagerEntry.formatRank(1));
         assertEquals("Подмастерье (2)", NpcVillagerEntry.formatRank(2));
         assertEquals("Ремесленник (3)", NpcVillagerEntry.formatRank(3));
-        assertEquals("Мастер (4)", NpcVillagerEntry.formatRank(4));
-        assertEquals("Грандмастер (5)", NpcVillagerEntry.formatRank(5));
-        assertEquals("Грандмастер (5)", NpcVillagerEntry.formatRank(9));
+        assertEquals("Эксперт (4)", NpcVillagerEntry.formatRank(4));
+        assertEquals("Мастер (5)", NpcVillagerEntry.formatRank(5));
+        assertEquals("Мастер (5)", NpcVillagerEntry.formatRank(9));
 
         UUID villagerId = UUID.randomUUID();
         UUID factionId = UUID.randomUUID();
         NpcVillagerEntry recruited = new NpcVillagerEntry(
-                villagerId, "Алрик Ворн", "Алхимик", 4, "Башня Арканов", factionId, "День 3", 3, 75
+                villagerId, "Алрик Ворн", "Алхимик", 4, "Башня Арканов", factionId, "День 3", 3,
+                75, NpcVillagerEntry.IncomeType.STATE_BRAND, "", 2, 72, true
         );
         CompoundTag recruitedNbt = recruited.toNBT();
         NpcVillagerEntry loadedRecruited = NpcVillagerEntry.fromNBT(recruitedNbt);
         assertEquals(villagerId, loadedRecruited.getId());
         assertEquals("Алрик Ворн", loadedRecruited.getName());
         assertEquals("Алхимик", loadedRecruited.getProfession());
-        assertEquals("Мастер (4)", loadedRecruited.formatRank());
+        assertEquals("Эксперт (4)", loadedRecruited.formatRank());
         assertEquals("Башня Арканов", loadedRecruited.getLocation());
         assertEquals(factionId, loadedRecruited.getFactionId());
         assertEquals("День 3", loadedRecruited.getRecruitedDate());
         assertEquals(3, loadedRecruited.getRecruitedDay());
         assertEquals(7, loadedRecruited.getDaysRecruited(10));
         assertEquals(75, loadedRecruited.getWeeklyIncome());
+        assertEquals(NpcVillagerEntry.IncomeType.STATE_BRAND, loadedRecruited.getIncomeType());
+        assertEquals(2, loadedRecruited.getIncomeAmount());
+        assertEquals(72, loadedRecruited.getIncomeCooldownMinutes());
+        assertEquals("1 дн.", loadedRecruited.formatCooldownLabel());
+        assertEquals("+2 мар. / 1 дн.", loadedRecruited.formatIncomeMarkerText());
+        assertTrue(loadedRecruited.isCustomVillager());
         assertTrue(loadedRecruited.isRecruited());
 
-        // Legacy NBT without weekly_income falls back to rank default
+        // Legacy NBT without weekly_income / income_type falls back safely
         recruitedNbt.remove("weekly_income");
+        recruitedNbt.remove("income_type");
+        recruitedNbt.remove("income_cooldown_min");
         NpcVillagerEntry migrated = NpcVillagerEntry.fromNBT(recruitedNbt);
         assertEquals(NpcVillagerEntry.defaultWeeklyIncomeForRank(4), migrated.getWeeklyIncome());
+        assertEquals(NpcVillagerEntry.IncomeType.SPROTA, migrated.getIncomeType());
+        assertEquals(24, migrated.getIncomeCooldownMinutes());
+        assertEquals("24 мин", migrated.formatCooldownLabel());
 
         NpcVillagerEntry neutral = new NpcVillagerEntry(
                 UUID.randomUUID(), "Нейтан Лоу", "Писарь", 2, "Окраина поселения", null, "День 5", 5
@@ -282,7 +302,7 @@ public class FactionDataTest {
     @Test
     public void testSeededNpcVillagersAndRemoveFactionReturnsToNeutral() {
         CharacterWorldData worldData = new CharacterWorldData();
-        worldData.ensureTestFactionsSeeded();
+        FactionManager.seedInitialTestFactions(worldData);
 
         List<NpcVillagerEntry> villagers = worldData.getNpcVillagers();
         assertEquals(20, villagers.size());
@@ -364,5 +384,79 @@ public class FactionDataTest {
         assertTrue(hoverBlue > bgBlue, "Hover card blue channel must stand out over idle card");
         assertTrue(borderBlue > bgBlue, "Subtle border must remain brighter than card background");
         assertTrue(accentBlue >= 0xC0, "Accent outline should be bright enough against dark surfaces");
+    }
+
+    @Test
+    public void testOneManagerNpcBridgePricingMilestonesAndStubPurge() {
+        // 1. Progressive pricing: 1-10 -> 1+150, 11-20 -> 2+300, 21+ scaling
+        var tier1 = OneManagerNpcBridge.computeVillagerSpawnCost(0, true);
+        assertEquals(1, tier1.stateBrands());
+        assertEquals(150L, tier1.sprCost());
+
+        var tier1Edge = OneManagerNpcBridge.computeVillagerSpawnCost(9, true);
+        assertEquals(1, tier1Edge.stateBrands());
+        assertEquals(150L, tier1Edge.sprCost());
+
+        var tier2 = OneManagerNpcBridge.computeVillagerSpawnCost(10, true);
+        assertEquals(2, tier2.stateBrands());
+        assertEquals(300L, tier2.sprCost());
+
+        var tier3 = OneManagerNpcBridge.computeVillagerSpawnCost(20, true);
+        assertEquals(3, tier3.stateBrands());
+        assertEquals(500L, tier3.sprCost());
+
+        var tier4 = OneManagerNpcBridge.computeVillagerSpawnCost(30, true);
+        assertEquals(4, tier4.stateBrands());
+        assertEquals(750L, tier4.sprCost());
+
+        var dep = OneManagerNpcBridge.computeVillagerSpawnCost(10, false);
+        assertEquals(1, dep.stateBrands());
+        assertEquals(150L, dep.sprCost());
+
+        // 2. Stub purge preserves only real custom villagers from OneTrade
+        CharacterWorldData wd = new CharacterWorldData();
+        FactionManager.seedInitialTestFactions(wd);
+        assertEquals(20, wd.getNpcVillagers().size());
+
+        FactionData playerFaction = wd.createFaction("Настоящая", "", "", "", 0x2B7EC1);
+        assertNotNull(playerFaction);
+        NpcVillagerEntry customNpc = new NpcVillagerEntry(
+                UUID.randomUUID(), "Борис Ткач", "Ткач", 3, "Мастерская", playerFaction.getId(), "День 1", 1
+        );
+        customNpc.setCustomVillager(true);
+        wd.addNpcVillager(customNpc);
+
+        wd.purgeStubNpcVillagers();
+        assertEquals(1, wd.getNpcVillagers().size());
+        assertEquals("Борис Ткач", wd.getNpcVillagers().get(0).getName());
+        assertEquals(1, playerFaction.getRecruitedNpcCount());
+        assertEquals(0, wd.getNeutralNpcCount());
+        assertEquals(1, wd.getTotalNpcPopulation());
+
+        // 3. Population progression unlocks additional profession slots
+        PlayerCharacterData pd = wd.getOrCreatePlayerData(UUID.randomUUID());
+        assertEquals(1, pd.getMainProfessionSlots());
+        assertEquals(2, pd.getSecondaryProfessionSlots());
+
+        for (int i = 0; i < 20; i++) {
+            NpcVillagerEntry extra = new NpcVillagerEntry(
+                    UUID.randomUUID(), "Жит " + i, "Фермер", 1, "Поле", null, "", 0
+            );
+            extra.setCustomVillager(true);
+            wd.addNpcVillager(extra);
+        }
+        OneManagerNpcBridge.syncPopulationProgression(wd);
+        assertEquals(2, pd.getMainProfessionSlots());
+        assertEquals(3, pd.getSecondaryProfessionSlots());
+
+        // 4. Mod loaded override toggle
+        try {
+            OneManagerNpcBridge.setTestOneTradeLoadedOverride(Boolean.FALSE);
+            assertFalse(OneManagerNpcBridge.isOneTradeLoaded());
+            OneManagerNpcBridge.setTestOneTradeLoadedOverride(Boolean.TRUE);
+            assertTrue(OneManagerNpcBridge.isOneTradeLoaded());
+        } finally {
+            OneManagerNpcBridge.setTestOneTradeLoadedOverride(null);
+        }
     }
 }

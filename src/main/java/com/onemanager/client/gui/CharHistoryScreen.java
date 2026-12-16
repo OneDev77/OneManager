@@ -2,6 +2,7 @@ package com.onemanager.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.onemanager.OneManager;
+import com.onemanager.api.OneManagerNpcBridge;
 import com.onemanager.client.gui.components.BurdenLampComponent;
 import com.onemanager.client.gui.components.EditBoxComponent;
 import com.onemanager.client.gui.components.PlayerAvatarComponent;
@@ -1885,6 +1886,39 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     // TAB 6: FACTIONS (ФРАКЦИИ)
     // =========================================================================
     private void buildFactionsTab(FlowLayout parent) {
+        if (!OneManagerNpcBridge.isOneTradeLoaded()) {
+            FlowLayout wrapper = Containers.verticalFlow(Sizing.fill(100), Sizing.fill(100));
+            wrapper.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+            wrapper.padding(Insets.of(16));
+
+            FlowLayout noticeCard = Containers.verticalFlow(Sizing.fixed(380), Sizing.content());
+            noticeCard.surface(Surface.flat(0xFF14171E).and(Surface.outline(0xFF4A5872)));
+            noticeCard.padding(Insets.of(16));
+            noticeCard.horizontalAlignment(HorizontalAlignment.CENTER);
+            noticeCard.gap(8);
+
+            ScaledLabelComponent title = new ScaledLabelComponent(
+                    Component.literal("Не установлен необходимый мод: OneTrade"),
+                    1.2f,
+                    0xFFFFFFFF,
+                    true
+            );
+            title.sizing(Sizing.fixed(340), Sizing.fixed(14));
+            noticeCard.child(title);
+
+            noticeCard.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF2B3240)));
+
+            LabelComponent desc = Components.label(Component.literal(
+                    "Вкладка «Фракции», Доска Влияния и механика вербовки жителей работают на базе кастомных жителей поселения.\n\nУстановите мод OneTrade, чтобы разблокировать этот раздел. Остальные разделы OneManager работают в штатном режиме."
+            ).withStyle(ChatFormatting.GRAY));
+            desc.maxWidth(348);
+            noticeCard.child(desc);
+
+            wrapper.child(noticeCard);
+            parent.child(wrapper);
+            return;
+        }
+
         FlowLayout mainLayout = Containers.verticalFlow(Sizing.fill(100), Sizing.fill(100));
         mainLayout.gap(4);
 

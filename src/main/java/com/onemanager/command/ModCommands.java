@@ -1087,7 +1087,7 @@ public class ModCommands {
                             CharacterWorldData wd = CharacterWorldData.get(server);
                             wd.reseedTestFactions(server);
                             NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-                            ctx.getSource().sendSuccess(() -> Component.literal("Стартовые 4 тестовые фракции и 20 НПС жителей переинициализированы.").withStyle(ChatFormatting.GREEN), true);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Заглушки фракций и НПС очищены (активны только данные игроков и жителей OneTrade).").withStyle(ChatFormatting.GREEN), true);
                             return 1;
                         })
                 )

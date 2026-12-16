@@ -16,8 +16,8 @@ import java.util.UUID;
  */
 public final class FactionManager {
 
-    public static final int DEFAULT_TEST_TOTAL_NPC = 20;
-    public static final int DEFAULT_TEST_NEUTRAL_NPC = 2;
+    public static final int DEFAULT_TEST_TOTAL_NPC = 0;
+    public static final int DEFAULT_TEST_NEUTRAL_NPC = 0;
 
     public static final int[] DEFAULT_PALETTE = {
             0x2B7EC1, // Arcane Blue
@@ -140,8 +140,8 @@ public final class FactionManager {
     public static void seedInitialTestFactions(CharacterWorldData worldData) {
         if (worldData == null) return;
         long baseTime = 1700000000000L;
-        worldData.setTotalNpcPopulation(DEFAULT_TEST_TOTAL_NPC);
-        worldData.setNeutralNpcCount(DEFAULT_TEST_NEUTRAL_NPC);
+        worldData.setTotalNpcPopulation(20);
+        worldData.setNeutralNpcCount(2);
 
         FactionData mages = new FactionData(
                 UUID.fromString("11111111-1111-4111-8111-111111111101"),
@@ -257,7 +257,8 @@ public final class FactionManager {
 
     /**
      * Populates {@link CharacterWorldData#getNpcVillagers()} to match each faction's recruitedNpcCount
-     * plus neutralNpcCount using deterministic IDs and realistic sample dossier attributes.
+     * plus neutralNpcCount. Retained only for legacy unit tests; production worlds rely solely
+     * on custom villagers synced from OneTrade.
      */
     public static void seedNpcVillagersMatchingCounts(CharacterWorldData worldData) {
         if (worldData == null) return;
@@ -280,9 +281,11 @@ public final class FactionManager {
                 int ageDays = (index * 3 + k) % Math.max(1, currentTotalDays + 14);
                 int recDay = Math.max(1, currentTotalDays - (ageDays % Math.max(1, currentTotalDays)));
                 String recDate = "День " + recDay;
-                worldData.addNpcVillager(new NpcVillagerEntry(
+                NpcVillagerEntry entry = new NpcVillagerEntry(
                         id, name, prof, rank, location, f.getId(), recDate, recDay
-                ));
+                );
+                entry.setCustomVillager(false);
+                worldData.addNpcVillager(entry);
                 index++;
             }
         }
@@ -296,9 +299,11 @@ public final class FactionManager {
             String prof = SAMPLE_PROFESSIONS[index % SAMPLE_PROFESSIONS.length];
             int rank = SAMPLE_RANKS[index % SAMPLE_RANKS.length];
             String location = SAMPLE_LOCATIONS[6 + (n % 2)];
-            worldData.addNpcVillager(new NpcVillagerEntry(
+            NpcVillagerEntry entry = new NpcVillagerEntry(
                     id, name, prof, rank, location, null, "", 0
-            ));
+            );
+            entry.setCustomVillager(false);
+            worldData.addNpcVillager(entry);
             index++;
         }
     }

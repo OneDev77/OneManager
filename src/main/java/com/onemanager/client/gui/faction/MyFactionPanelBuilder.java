@@ -761,11 +761,27 @@ public final class MyFactionPanelBuilder {
                 nameLbl.maxWidth(330);
                 info.child(nameLbl);
 
+                FlowLayout rankRow = Containers.horizontalFlow(Sizing.content(), Sizing.content());
+                rankRow.verticalAlignment(VerticalAlignment.CENTER);
+                rankRow.gap(5);
+
                 LabelComponent rankLbl = Components.label(
                         Component.literal("Ранг: " + v.formatRank()).withStyle(ChatFormatting.GRAY)
                 );
-                rankLbl.maxWidth(330);
-                info.child(rankLbl);
+                rankLbl.maxWidth(185);
+                rankRow.child(rankLbl);
+
+                ItemStack incomeIconStack = InfluenceBoardPanelBuilder.resolveIncomeIconStack(v);
+                ItemComponent markerIcon = Components.item(incomeIconStack);
+                markerIcon.sizing(Sizing.fixed(11), Sizing.fixed(11));
+                rankRow.child(markerIcon);
+
+                LabelComponent timerLbl = Components.label(
+                        Component.literal(v.formatIncomeMarkerText()).withColor(0xFF8BE28B)
+                );
+                timerLbl.maxWidth(135);
+                rankRow.child(timerLbl);
+                info.child(rankRow);
 
                 int days = v.getDaysRecruited(currentTotalDays);
                 String daysText = days == 0 ? "сегодня" : (days + " дн.");
@@ -778,21 +794,27 @@ public final class MyFactionPanelBuilder {
                 card.child(info);
                 card.child(hSpacer());
 
-                // Right (in place of Knyaz crown/burden badge): personal weekly income + sprota icon
+                // Right (in place of Knyaz crown/burden badge): personal income marker + cooldown timer
                 FlowLayout incomeBadge = Containers.horizontalFlow(Sizing.content(), Sizing.fixed(22));
                 incomeBadge.surface(Surface.flat(theme.cardBgArgb()).and(Surface.outline(theme.accentArgb())));
                 incomeBadge.padding(Insets.horizontal(6));
                 incomeBadge.margins(Insets.right(6));
                 incomeBadge.verticalAlignment(VerticalAlignment.CENTER);
                 incomeBadge.gap(4);
-                incomeBadge.tooltip(Component.literal("Личный доход жителя в неделю: " + v.getWeeklyIncome() + " $PR").withStyle(ChatFormatting.GRAY));
+                incomeBadge.tooltip(Component.literal(
+                        "Производство: " + v.formatIncomeMarkerText()
+                                + " (" + v.getIncomeType().getDisplayName() + ")"
+                ).withStyle(ChatFormatting.GRAY));
 
+                String badgeText = v.getIncomeAmount() > 0
+                        ? ("+" + v.getIncomeAmount() + " / " + v.formatCooldownLabel())
+                        : "Без дохода";
                 incomeBadge.child(Components.label(
-                        Component.literal("+" + v.getWeeklyIncome() + " / нед.").withColor(theme.dominantGlowArgb())
+                        Component.literal(badgeText).withColor(theme.dominantGlowArgb())
                 ));
-                ItemComponent sprotaIcon = Components.item(new ItemStack(com.oneshop.item.ModItems.SPROTA.get()));
-                sprotaIcon.sizing(Sizing.fixed(14), Sizing.fixed(14));
-                incomeBadge.child(sprotaIcon);
+                ItemComponent badgeIcon = Components.item(incomeIconStack.copy());
+                badgeIcon.sizing(Sizing.fixed(14), Sizing.fixed(14));
+                incomeBadge.child(badgeIcon);
                 card.child(incomeBadge);
 
                 listFlow.child(card);
