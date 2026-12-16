@@ -129,21 +129,21 @@ public class ActiveCharacter {
     }
 
     /**
-     * Calculates the number of full Minecraft days passed since character creation.
-     * 1 in-game day = 24,000 ticks.
+     * Calculates the number of full OneHouse3 days passed since character creation.
+     * 1 in-game day = 72 minutes = 86,400 ticks (48m day + 24m night).
      * If creationGameTime is set (> 0) and currentGameTime >= creationGameTime, uses tick difference.
-     * Otherwise falls back to real-time calculation (1 in-game day = 20 real minutes = 1,200,000 ms).
+     * Otherwise falls back to real-time calculation (1 in-game day = 72 real minutes = 4,320,000 ms).
      *
      * @param currentGameTime Current world game time (level.getGameTime()).
-     * @return Number of full Minecraft days alive.
+     * @return Number of full OneHouse3 days alive.
      */
     public long getDaysAlive(long currentGameTime) {
         if (this.creationGameTime > 0 && currentGameTime >= this.creationGameTime) {
-            return (currentGameTime - this.creationGameTime) / 24000L;
+            return (currentGameTime - this.creationGameTime) / CharacterWorldData.DAY_CYCLE_TICKS;
         }
-        // Fallback to real-time: 20 minutes = 1,200,000 ms per Minecraft day
+        // Fallback to real-time: 72 minutes = 4,320,000 ms per OneHouse3 day
         long elapsedMillis = Math.max(0L, System.currentTimeMillis() - this.creationDate);
-        return elapsedMillis / 1200000L;
+        return elapsedMillis / 4320000L;
     }
 
     public CompoundTag toNBT() {

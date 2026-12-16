@@ -432,10 +432,10 @@ public class CharacterDataTest {
         ActiveCharacter character = new ActiveCharacter("Chronos", 25, System.currentTimeMillis(), false, creationGameTime);
 
         assertEquals(0, character.getDaysAlive(10000L));
-        assertEquals(0, character.getDaysAlive(24000L)); // 14,000 ticks < 24,000
-        assertEquals(1, character.getDaysAlive(34000L)); // 24,000 ticks = 1 full day
-        assertEquals(2, character.getDaysAlive(58000L)); // 48,000 ticks = 2 full days
-        assertEquals(10, character.getDaysAlive(250000L)); // 240,000 ticks = 10 full days
+        assertEquals(0, character.getDaysAlive(96399L)); // 86,399 ticks < 86,400
+        assertEquals(1, character.getDaysAlive(96400L)); // 86,400 ticks = 1 full day (72 min)
+        assertEquals(2, character.getDaysAlive(182800L)); // 172,800 ticks = 2 full days
+        assertEquals(10, character.getDaysAlive(874000L)); // 864,000 ticks = 10 full days
 
         // Serialization roundtrip
         CompoundTag tag = character.toNBT();
@@ -443,10 +443,10 @@ public class CharacterDataTest {
 
         ActiveCharacter loaded = ActiveCharacter.fromNBT(tag);
         assertEquals(creationGameTime, loaded.getCreationGameTime());
-        assertEquals(2, loaded.getDaysAlive(58000L));
+        assertEquals(2, loaded.getDaysAlive(182800L));
 
         // Fallback test when creationGameTime is 0
-        long twoDaysAgo = System.currentTimeMillis() - (2 * 1200000L); // 2 full MC days in millis
+        long twoDaysAgo = System.currentTimeMillis() - (2 * 4320000L); // 2 full 72-min days in millis
         ActiveCharacter legacyChar = new ActiveCharacter("Legacy", 30, twoDaysAgo, false, 0L);
         assertEquals(2, legacyChar.getDaysAlive(0L));
     }
@@ -499,7 +499,8 @@ public class CharacterDataTest {
 
     @Test
     public void testWeeklyCycleAndGrants() {
-        assertEquals(140 * 60 * 1000L, PlayerCharacterData.BRAND_RESET_INTERVAL_MS);
+        assertEquals(144 * 60 * 1000L, PlayerCharacterData.BRAND_RESET_INTERVAL_MS);
+        assertEquals(172_800, PlayerCharacterData.BRAND_CYCLE_TICKS);
 
         UUID uuid = UUID.randomUUID();
         PlayerCharacterData data = new PlayerCharacterData(uuid);
@@ -536,30 +537,56 @@ public class CharacterDataTest {
         assertEquals(1, wd.getCurrentWeek());
         assertEquals(1, wd.getCurrentDay());
         assertEquals(1, wd.getTotalDays());
+        assertEquals(28_800, CharacterWorldData.TAX_CYCLE_TICKS);
+        assertEquals(86_400, CharacterWorldData.DAY_CYCLE_TICKS);
+        assertEquals(172_800, CharacterWorldData.TWO_DAY_CYCLE_TICKS);
+        assertEquals(604_800, CharacterWorldData.WEEK_CYCLE_TICKS);
         assertEquals(CharacterWorldData.TAX_CYCLE_TICKS, wd.getTaxTicksRemaining());
+        assertEquals(CharacterWorldData.DAY_CYCLE_TICKS, wd.getDayTicksRemaining());
         assertEquals(CharacterWorldData.WEEK_CYCLE_TICKS, wd.getWeekTicksRemaining());
 
-        // Fast-forward 1 day (24000 ticks)
+        // Fast-forward 1 tax cycle (24 min = 28,800 ticks, 3x per day)
         for (int i = 0; i < CharacterWorldData.TAX_CYCLE_TICKS; i++) {
-            boolean dayDone = wd.tickTax();
+            boolean taxDone = wd.tickTax();
             if (i == CharacterWorldData.TAX_CYCLE_TICKS - 1) {
-                assertTrue(dayDone);
+                assertTrue(taxDone);
             } else {
-                assertFalse(dayDone);
+                assertFalse(taxDone);
             }
+            assertFalse(wd.isDayCompletedThisTick());
         }
+        assertEquals(1, wd.getCurrentDay());
+        assertEquals(1, wd.getTotalDays());
+        assertEquals(CharacterWorldData.TAX_CYCLE_TICKS, wd.getTaxTicksRemaining());
+
+        // Fast-forward 2 more tax cycles -> completes 1 full 72-min day (86,400 ticks total)
+        for (int i = 0; i < CharacterWorldData.DAY_CYCLE_TICKS - CharacterWorldData.TAX_CYCLE_TICKS; i++) {
+            wd.tickTax();
+        }
+        assertTrue(wd.isDayCompletedThisTick());
+        assertFalse(wd.isTwoDayCycleCompletedThisTick());
+        assertFalse(wd.isWeekCompletedThisTick());
         assertEquals(2, wd.getCurrentDay());
         assertEquals(2, wd.getTotalDays());
         assertEquals(1, wd.getCurrentWeek());
-        assertFalse(wd.isWeekCompletedThisTick());
 
-        // Fast-forward 6 more days (total 7 days)
-        for (int day = 2; day <= 7; day++) {
-            for (int i = 0; i < CharacterWorldData.TAX_CYCLE_TICKS; i++) {
+        // Fast-forward 1 more full day -> completes 2-day cycle (totalDays transitions to 3)
+        for (int i = 0; i < CharacterWorldData.DAY_CYCLE_TICKS; i++) {
+            wd.tickTax();
+        }
+        assertTrue(wd.isDayCompletedThisTick());
+        assertTrue(wd.isTwoDayCycleCompletedThisTick());
+        assertEquals(3, wd.getCurrentDay());
+        assertEquals(3, wd.getTotalDays());
+
+        // Fast-forward 5 more full days (total 7 days)
+        for (int day = 3; day <= 7; day++) {
+            for (int i = 0; i < CharacterWorldData.DAY_CYCLE_TICKS; i++) {
                 wd.tickTax();
             }
         }
         // At the end of day 7, week 1 ends, week 2 begins, day resets to 1
+        assertTrue(wd.isWeekCompletedThisTick());
         assertEquals(1, wd.getCurrentDay());
         assertEquals(8, wd.getTotalDays());
         assertEquals(2, wd.getCurrentWeek());
@@ -571,7 +598,18 @@ public class CharacterDataTest {
         assertEquals(1, loaded.getCurrentDay());
         assertEquals(8, loaded.getTotalDays());
         assertEquals(CharacterWorldData.WEEK_CYCLE_TICKS, loaded.getWeekTicksRemaining());
+        assertEquals(CharacterWorldData.DAY_CYCLE_TICKS, loaded.getDayTicksRemaining());
         assertEquals(CharacterWorldData.TAX_CYCLE_TICKS, loaded.getTaxTicksRemaining());
+
+        // Test legacy NBT migration when KEY_DAY_TICKS is absent
+        CompoundTag legacyTag = new CompoundTag();
+        legacyTag.putInt(CharacterWorldData.KEY_CURRENT_WEEK, 3);
+        legacyTag.putInt(CharacterWorldData.KEY_CURRENT_DAY, 5);
+        legacyTag.putInt(CharacterWorldData.KEY_TAX_TICKS, 12000);
+        legacyTag.putInt(CharacterWorldData.KEY_WEEK_TICKS, 999);
+        CharacterWorldData migrated = CharacterWorldData.load(legacyTag);
+        assertEquals(CharacterWorldData.DAY_CYCLE_TICKS, migrated.getDayTicksRemaining());
+        assertEquals((7 - 5) * CharacterWorldData.DAY_CYCLE_TICKS + CharacterWorldData.DAY_CYCLE_TICKS, migrated.getWeekTicksRemaining());
     }
 
     @Test
@@ -644,6 +682,24 @@ public class CharacterDataTest {
         assertEquals(com.onemanager.reputation.KnyazResistance.ICON_OF_LIGHT, com.onemanager.reputation.KnyazResistance.fromReputation(100));
         assertEquals(0, com.onemanager.reputation.KnyazResistance.ICON_OF_LIGHT.getResistancePercent());
         assertEquals(1.00f, com.onemanager.reputation.KnyazResistance.ICON_OF_LIGHT.getDamageMultiplier(), 0.001f);
+    }
+
+    @Test
+    public void testReputationActionCooldowns() {
+        assertEquals(28_800L, com.onemanager.reputation.ReputationAction.SUPPORT.getCooldownTicks());
+        assertEquals("3 раза в день (24 мин.)", com.onemanager.reputation.ReputationAction.SUPPORT.getCooldownText());
+
+        assertEquals(86_400L, com.onemanager.reputation.ReputationAction.RUMORS.getCooldownTicks());
+        assertEquals("1 раз в день (72 мин.)", com.onemanager.reputation.ReputationAction.RUMORS.getCooldownText());
+        assertEquals(86_400L, com.onemanager.reputation.ReputationAction.CELEBRATION.getCooldownTicks());
+        assertEquals("1 раз в день (72 мин.)", com.onemanager.reputation.ReputationAction.CELEBRATION.getCooldownText());
+        assertEquals(86_400L, com.onemanager.reputation.ReputationAction.PARADE.getCooldownTicks());
+        assertEquals("1 раз в день (72 мин.)", com.onemanager.reputation.ReputationAction.PARADE.getCooldownText());
+
+        assertEquals(172_800L, com.onemanager.reputation.ReputationAction.PROPAGANDA.getCooldownTicks());
+        assertEquals("1 раз в 2 дня (144 мин.)", com.onemanager.reputation.ReputationAction.PROPAGANDA.getCooldownText());
+        assertEquals(172_800L, com.onemanager.reputation.ReputationAction.REPRESSION.getCooldownTicks());
+        assertEquals("1 раз в 2 дня (144 мин.)", com.onemanager.reputation.ReputationAction.REPRESSION.getCooldownText());
     }
 }
 

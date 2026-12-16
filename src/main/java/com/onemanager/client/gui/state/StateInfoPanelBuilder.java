@@ -87,7 +87,7 @@ public final class StateInfoPanelBuilder {
         FlowLayout group1 = createCardGroup();
         group1.child(createStatRow("Дата основания поселения", worldData.getFoundationDate(), "Дата старта летописи и основания государства", ChatFormatting.WHITE));
         group1.child(createStatRow("Часов реального времени наиграно", playedTimeStr, "Общее время работы сервера и жизни поселения", ChatFormatting.YELLOW));
-        group1.child(createStatRow("Игровой календарь", "Неделя " + worldData.getCurrentWeek() + ", День " + worldData.getCurrentDay() + " (" + worldData.getTotalDays() + "-й день)", "Текущий день и неделя в календаре OneHouse3", ChatFormatting.AQUA));
+        group1.child(createStatRow("Игровой календарь", "Неделя " + worldData.getCurrentWeek() + ", День " + worldData.getCurrentDay() + " (" + worldData.getTotalDays() + "-й день)", "Текущий день (72 мин.) и неделя (8ч 24м) в календаре OneHouse3", ChatFormatting.AQUA));
         group1.child(createStatRow("Правящий Князь", rulerName, "Текущий монарх и глава княжества", worldData.hasKnyaz() ? ChatFormatting.GOLD : ChatFormatting.GRAY));
         group1.child(createStatRow("Количество Князей за всё время", worldData.getKnyazCount() + " чел.", "Число правителей, когда-либо носивших Корону Монарха", ChatFormatting.WHITE));
         group1.child(createStatRow("Репутация правящего Князя", (worldData.getKnyazReputation() > 0 ? "+" : "") + worldData.getKnyazReputation() + " / 100", "Отношение граждан и фракций к текущему Князю", worldData.getKnyazReputation() >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
@@ -119,7 +119,7 @@ public final class StateInfoPanelBuilder {
         group3.child(createStatRow("Всего денег внесено в казну", totalDepFormatted, "Все добровольные взносы и налоговые сборы за всё время", ChatFormatting.GOLD));
         group3.child(createStatRow("Текущий баланс и вместимость", treasuryFormatted, "Физическое количество монет Sprota во всех хранилищах", ChatFormatting.YELLOW));
         group3.child(createStatRow("Физических хранилищ в мире", worldData.getTreasuryChests().size() + " шт.", "Количество малых и больших сундуков казны, установленных Князем", ChatFormatting.WHITE));
-        group3.child(createStatRow("Базовая ставка налога", worldData.getTaxRate() + " $PR", "Сумма налога, автоматически списываемая каждые 20 минут", ChatFormatting.WHITE));
+        group3.child(createStatRow("Базовая ставка налога", worldData.getTaxRate() + " $PR", "Сумма налога, автоматически списываемая каждые 24 минуты (3 раза в день)", ChatFormatting.WHITE));
         content.child(group3);
 
         // =====================================================================

@@ -49,8 +49,8 @@ public class PlayerCharacterData {
     public static final String KEY_REPUTATION_COOLDOWNS = "reputationCooldowns";
 
     public static final int[] BRAND_PROGRESSION = {250, 500, 1000, 2000, 4000, 8000, 16000};
-    public static final int BRAND_CYCLE_TICKS = 168_000; // 140 minutes in ticks (7 minecraft days)
-    public static final long BRAND_RESET_INTERVAL_MS = 140 * 60 * 1000L; // 140 minutes = 7 minecraft days = 2h 20m (Long Cycle)
+    public static final int BRAND_CYCLE_TICKS = CharacterWorldData.TWO_DAY_CYCLE_TICKS; // 172,800 ticks = 144 minutes (2 in-game days = 2h 24m)
+    public static final long BRAND_RESET_INTERVAL_MS = 144 * 60 * 1000L; // 144 minutes = 2 in-game days = 2h 24m (Long Cycle)
 
     private final UUID playerUuid;
     private String lastKnownPlayerName = "";
@@ -388,10 +388,10 @@ public class PlayerCharacterData {
 
         long daysAlive = -1L;
         if (this.activeCharacter.getCreationGameTime() > 0 && deathGameTime >= this.activeCharacter.getCreationGameTime()) {
-            daysAlive = (deathGameTime - this.activeCharacter.getCreationGameTime()) / 24000L;
+            daysAlive = (deathGameTime - this.activeCharacter.getCreationGameTime()) / CharacterWorldData.DAY_CYCLE_TICKS;
         } else if (this.activeCharacter.getCreationDate() > 0) {
             long elapsed = Math.max(0L, deathDate - this.activeCharacter.getCreationDate());
-            daysAlive = elapsed / 1200000L;
+            daysAlive = elapsed / 4320000L;
         }
 
         DeadCharacter dead = new DeadCharacter(
@@ -601,7 +601,7 @@ public class PlayerCharacterData {
 
     /**
      * Advances the brand timer only while the player is in the world (online).
-     * When reaching BRAND_CYCLE_TICKS (168 000 ticks = 140 min), resets cycle cooldowns
+     * When reaching BRAND_CYCLE_TICKS (172 800 ticks = 144 min = 2 days), resets cycle cooldowns
      * and grants State Brands based on the number of currently occupied professions.
      *
      * @param ticks Ticks to advance.

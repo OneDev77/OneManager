@@ -1510,7 +1510,7 @@ public class ModCommands {
                             ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(
                                     Component.literal("⚖ Ставка налога установлена: ").withStyle(ChatFormatting.GOLD)
                                             .append(Component.literal(amount + " $PR").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-                                            .append(Component.literal(" каждые 20 минут.").withStyle(ChatFormatting.GRAY)),
+                                            .append(Component.literal(" каждые 24 минуты (3 раза в день).").withStyle(ChatFormatting.GRAY)),
                                     false
                             );
                             return amount;
@@ -1542,7 +1542,7 @@ public class ModCommands {
                                     int day = IntegerArgumentType.getInteger(ctx, "day");
                                     CharacterWorldData wd = CharacterWorldData.get(ctx.getSource().getServer());
                                     wd.setCurrentDay(day);
-                                    wd.setWeekTicksRemaining((7 - day) * CharacterWorldData.TAX_CYCLE_TICKS + wd.getTaxTicksRemaining());
+                                    wd.setWeekTicksRemaining((7 - day) * CharacterWorldData.DAY_CYCLE_TICKS + wd.getDayTicksRemaining());
                                     wd.setDirty();
                                     NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
                                     ctx.getSource().sendSuccess(() ->
@@ -1558,11 +1558,14 @@ public class ModCommands {
         int wSecs = Math.max(0, wd.getWeekTicksRemaining() / 20);
         String wTime = String.format("%02d:%02d:%02d", wSecs / 3600, (wSecs % 3600) / 60, wSecs % 60);
 
-        int dSecs = Math.max(0, wd.getTaxTicksRemaining() / 20);
-        String dTime = String.format("%02d:%02d", dSecs / 60, dSecs % 60);
+        int dSecs = Math.max(0, wd.getDayTicksRemaining() / 20);
+        String dTime = String.format("%02d:%02d:%02d", dSecs / 3600, (dSecs % 3600) / 60, dSecs % 60);
+
+        int tSecs = Math.max(0, wd.getTaxTicksRemaining() / 20);
+        String tTime = String.format("%02d:%02d", tSecs / 60, tSecs % 60);
 
         source.sendSuccess(() ->
-                Component.literal("§6[Календарь OneHouse3] §fНеделя §e" + week + " §7(до конца: " + wTime + ")  §fДень §e" + day + " §7(до конца: " + dTime + ")  §8[Всего дней: " + wd.getTotalDays() + "]"),
+                Component.literal("§6[Календарь OneHouse3] §fНеделя §e" + week + " §7(до конца: " + wTime + ")  §fДень §e" + day + " §7(до конца: " + dTime + ")  §fНалог §7(через: " + tTime + ")  §8[Всего дней: " + wd.getTotalDays() + "]"),
                 false);
         return 1;
     }

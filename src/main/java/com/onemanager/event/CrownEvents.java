@@ -173,11 +173,11 @@ public class CrownEvents {
             return;
         }
 
-        // 0. Regular 20-minute Tax / Day Cycle
+        // 0. Regular 24-minute Tax / 72-minute Day / 504-minute Week Cycles
         com.onemanager.data.CharacterWorldData worldData = com.onemanager.data.CharacterWorldData.get(server);
         if (worldData != null) {
-            boolean dayCompleted = worldData.tickTax();
-            if (dayCompleted) {
+            boolean taxCompleted = worldData.tickTax();
+            if (taxCompleted) {
                 int rate = worldData.getTaxRate();
                 if (rate > 0) {
                     for (com.onemanager.data.PlayerCharacterData pd : worldData.getAllPlayerData().values()) {
@@ -192,15 +192,23 @@ public class CrownEvents {
                         p.sendSystemMessage(
                                 Component.literal("⚖ Списание налога: ")
                                         .withStyle(ChatFormatting.GOLD)
-                                        .append(Component.literal("-" + rate + " $PR").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+                                        .append(Component.literal("-" + rate + " $PR").withStyle(ChatFormatting.RED))
                                         .append(Component.literal(" (Налоговый статус: ").withStyle(ChatFormatting.GRAY))
-                                        .append(Component.literal(statusFormatted).withStyle(statusCol, ChatFormatting.BOLD))
+                                        .append(Component.literal(statusFormatted).withStyle(statusCol))
                                         .append(Component.literal(")").withStyle(ChatFormatting.GRAY))
                         );
                     }
                 }
-                // Knyaz reputation slowly returns towards 0 every in-game day
+                // Knyaz reputation slowly returns towards 0 every 24 minutes (3 times per day)
                 worldData.applyDailyReputationDrift();
+            }
+
+            if (worldData.isTwoDayCycleCompletedThisTick()) {
+                worldData.refreshAllFactionHistorySnapshots();
+            }
+
+            if (taxCompleted || worldData.isDayCompletedThisTick()
+                    || worldData.isTwoDayCycleCompletedThisTick() || worldData.isWeekCompletedThisTick()) {
                 worldData.setDirty();
                 com.onemanager.network.NetworkHandler.broadcastToAll(new com.onemanager.network.SyncAllCharactersPacket(worldData.save(new net.minecraft.nbt.CompoundTag()), false));
             }
@@ -213,20 +221,14 @@ public class CrownEvents {
                     if (granted > 0) {
                         worldData.setDirty();
                         sp.sendSystemMessage(
-                                Component.literal("📜 Недельные грамоты: вам начислено ")
+                                Component.literal("📜 Грамоты за профессии: вам начислено ")
                                         .withStyle(ChatFormatting.GOLD)
-                                        .append(Component.literal("+" + granted + " Гос. Марок").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                                        .append(Component.literal("+" + granted + " Гос. Марок").withStyle(ChatFormatting.GREEN))
                                         .append(Component.literal(" на счёт за занятые профессии!").withStyle(ChatFormatting.GRAY))
                         );
                         com.onemanager.network.NetworkHandler.sendToPlayer(sp, new com.onemanager.network.SyncAllCharactersPacket(worldData.save(new net.minecraft.nbt.CompoundTag()), false));
                     }
                 }
-            }
-
-            if (worldData.isWeekCompletedThisTick()) {
-                worldData.refreshAllFactionHistorySnapshots();
-                worldData.setDirty();
-                com.onemanager.network.NetworkHandler.broadcastToAll(new com.onemanager.network.SyncAllCharactersPacket(worldData.save(new net.minecraft.nbt.CompoundTag()), false));
             }
         }
 

@@ -496,10 +496,10 @@ public final class MyFactionPanelBuilder {
 
         FlowLayout logHeader = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(16));
         logHeader.verticalAlignment(VerticalAlignment.CENTER);
-        logHeader.child(Components.label(Component.literal("История за день (2ч 20м)").withColor(theme.dominantGlowArgb())));
+        logHeader.child(Components.label(Component.literal("История за 2 дня (2ч 24м)").withColor(theme.dominantGlowArgb())));
         logHeader.child(hSpacer());
         logHeader.child(Components.label(
-                Component.literal(isMyFaction ? "В реальном времени" : "Обновляется раз в 2ч 20м")
+                Component.literal(isMyFaction ? "В реальном времени" : "Обновляется раз в 2ч 24м")
                         .withStyle(ChatFormatting.GRAY)
         ));
         logPanel.child(logHeader);
@@ -510,7 +510,7 @@ public final class MyFactionPanelBuilder {
 
         if (entries.isEmpty()) {
             LabelComponent emptyLbl = Components.label(
-                    Component.literal("За последний игровой день записей дохода или вербовок пока нет.").withStyle(ChatFormatting.DARK_GRAY)
+                    Component.literal("За последние 2 игровых дня записей дохода или вербовок пока нет.").withStyle(ChatFormatting.DARK_GRAY)
             );
             emptyLbl.maxWidth(420);
             listCol.child(emptyLbl);
@@ -558,14 +558,14 @@ public final class MyFactionPanelBuilder {
         rightSummaryCol.gap(12);
 
         rightSummaryCol.child(createSummaryStatBox(
-                "Доход за день",
+                "Доход за 2 дня",
                 (summary.totalMoneyDelta() > 0 ? "+" : "") + summary.totalMoneyDelta() + " $PR",
                 summary.totalMoneyDelta(),
                 theme
         ));
 
         rightSummaryCol.child(createSummaryStatBox(
-                "Вербовки за день",
+                "Вербовки за 2 дня",
                 (summary.totalNpcDelta() > 0 ? "+" : "") + summary.totalNpcDelta() + " жит.",
                 summary.totalNpcDelta(),
                 theme

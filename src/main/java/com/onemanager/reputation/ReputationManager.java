@@ -16,11 +16,11 @@ public final class ReputationManager {
     public static final int MIN_REPUTATION = -100;
     public static final int MAX_REPUTATION = 100;
 
-    /** Reputation drifts towards 0 by this amount every in-game day (20 min). */
+    /** Reputation drifts towards 0 by this amount every 24 minutes (3 times per day). */
     public static final int DRIFT_PER_DAY = 1;
 
-    /** Trend window: last 3 in-game days. */
-    public static final long TREND_DAY_TICKS = CharacterWorldData.TAX_CYCLE_TICKS;
+    /** Trend window: last 3 in-game days (3 x 72 min). */
+    public static final long TREND_DAY_TICKS = CharacterWorldData.DAY_CYCLE_TICKS;
     public static final int TREND_WINDOW_DAYS = 3;
     public static final long TREND_WINDOW_TICKS = TREND_DAY_TICKS * TREND_WINDOW_DAYS;
     /** Weights of changes made during day 1 (most recent), day 2 and day 3. */

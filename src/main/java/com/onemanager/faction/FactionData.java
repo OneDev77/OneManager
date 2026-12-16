@@ -223,7 +223,7 @@ public class FactionData {
     }
 
     /**
-     * Returns live history entries within the last 2h 20m (168,000 ticks) window.
+     * Returns live history entries within the last 2h 24m (172,800 ticks) window.
      */
     public List<FactionHistoryEntry> getRecentLiveHistory(long currentTick) {
         List<FactionHistoryEntry> recent = new ArrayList<>();
@@ -244,7 +244,7 @@ public class FactionData {
     }
 
     /**
-     * Copies the recent live history into the public snapshot (called once per 2h 20m day).
+     * Copies the recent live history into the public snapshot (called once per 2 in-game days = 2h 24m).
      */
     public void refreshPublicHistorySnapshot(long currentTick) {
         this.publicHistorySnapshot.clear();

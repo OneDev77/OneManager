@@ -61,6 +61,7 @@ public class CharacterWorldData extends SavedData {
     public static final String KEY_TREASURY = "treasury";
     public static final String KEY_TAX_RATE = "tax_rate";
     public static final String KEY_TAX_TICKS = "tax_ticks";
+    public static final String KEY_DAY_TICKS = "day_ticks";
     public static final String KEY_CURRENT_WEEK = "current_week";
     public static final String KEY_CURRENT_DAY = "current_day";
     public static final String KEY_TOTAL_DAYS = "total_days";
@@ -81,10 +82,12 @@ public class CharacterWorldData extends SavedData {
     public static final String KEY_NPC_VILLAGERS = "faction_npc_villagers";
 
     public static final int DEFAULT_TAX_RATE = 10;
-    public static final int TAX_CYCLE_TICKS = 24000; // 20 minutes (20 * 60 * 20) = 1 in-game day
-    public static final int WEEK_CYCLE_TICKS = 168000; // 140 minutes (7 * 24000) = 1 in-game week
-    public static final int MONTH_DAYS = 30; // 30 in-game days = 600 minutes = 10 hours
-    public static final long MONTH_CYCLE_TICKS = (long) MONTH_DAYS * TAX_CYCLE_TICKS; // 720,000 ticks
+    public static final int TAX_CYCLE_TICKS = 28_800; // 24 minutes (24 * 60 * 20) = 1/3 in-game day (3x per day)
+    public static final int DAY_CYCLE_TICKS = 86_400; // 72 minutes (72 * 60 * 20) = 1 full in-game day (48m day + 24m night)
+    public static final int TWO_DAY_CYCLE_TICKS = 172_800; // 144 minutes (2 * DAY_CYCLE_TICKS) = 2 in-game days (2h 24m)
+    public static final int WEEK_CYCLE_TICKS = 604_800; // 504 minutes (7 * DAY_CYCLE_TICKS) = 1 in-game week (8h 24m)
+    public static final int MONTH_DAYS = 30; // 30 in-game days = 2160 minutes = 36 hours
+    public static final long MONTH_CYCLE_TICKS = (long) MONTH_DAYS * DAY_CYCLE_TICKS; // 2,592,000 ticks
 
     public record PendingTreasuryReason(int amount, boolean demolition, String coords, String chestType) {}
 
@@ -95,10 +98,13 @@ public class CharacterWorldData extends SavedData {
     private long treasury = 0;
     private int taxRate = DEFAULT_TAX_RATE;
     private int taxTicksRemaining = TAX_CYCLE_TICKS;
+    private int dayTicksRemaining = DAY_CYCLE_TICKS;
     private int currentWeek = 1;
     private int currentDay = 1;
     private int totalDays = 1;
     private int weekTicksRemaining = WEEK_CYCLE_TICKS;
+    private boolean dayCompletedThisTick = false;
+    private boolean twoDayCycleCompletedThisTick = false;
     private boolean weekCompletedThisTick = false;
     private final Set<String> completedAdvancements = ConcurrentHashMap.newKeySet();
     private final List<TreasuryLogEntry> treasuryLog = new CopyOnWriteArrayList<>();
@@ -938,6 +944,15 @@ public class CharacterWorldData extends SavedData {
         setDirty();
     }
 
+    public int getDayTicksRemaining() {
+        return dayTicksRemaining;
+    }
+
+    public void setDayTicksRemaining(int ticks) {
+        this.dayTicksRemaining = Math.max(0, ticks);
+        setDirty();
+    }
+
     public int getWeekTicksRemaining() {
         return weekTicksRemaining;
     }
@@ -975,28 +990,43 @@ public class CharacterWorldData extends SavedData {
     }
 
     /**
-     * Ticks the day (20m) and week (140m) cycle timers.
-     * Returns true when a 20-minute day cycle completes.
+     * Ticks the tax (24m), day (72m), and week (504m) cycle timers.
+     * Returns true when a 24-minute tax cycle completes (3 times per day).
      */
     public boolean tickTax() {
+        dayCompletedThisTick = false;
+        twoDayCycleCompletedThisTick = false;
         weekCompletedThisTick = false;
+
         if (taxTicksRemaining > 0) {
             taxTicksRemaining--;
+        }
+        if (dayTicksRemaining > 0) {
+            dayTicksRemaining--;
         }
         if (weekTicksRemaining > 0) {
             weekTicksRemaining--;
         }
 
-        boolean dayCompleted = false;
+        boolean taxCompleted = false;
         if (taxTicksRemaining <= 0) {
             taxTicksRemaining = TAX_CYCLE_TICKS;
+            taxCompleted = true;
+            setDirty();
+        }
+
+        if (dayTicksRemaining <= 0) {
+            dayTicksRemaining = DAY_CYCLE_TICKS;
             totalDays++;
             if (currentDay < 7) {
                 currentDay++;
             } else {
                 currentDay = 1;
             }
-            dayCompleted = true;
+            dayCompletedThisTick = true;
+            if ((totalDays - 1) % 2 == 0) {
+                twoDayCycleCompletedThisTick = true;
+            }
             setDirty();
         }
 
@@ -1008,7 +1038,15 @@ public class CharacterWorldData extends SavedData {
             setDirty();
         }
 
-        return dayCompleted;
+        return taxCompleted;
+    }
+
+    public boolean isDayCompletedThisTick() {
+        return dayCompletedThisTick;
+    }
+
+    public boolean isTwoDayCycleCompletedThisTick() {
+        return twoDayCycleCompletedThisTick;
     }
 
     public boolean isWeekCompletedThisTick() {
@@ -1308,12 +1346,12 @@ public class CharacterWorldData extends SavedData {
     }
 
     public long getTotalElapsedTicks() {
-        int clampedRemaining = Math.max(0, Math.min(TAX_CYCLE_TICKS, taxTicksRemaining));
-        return (long) Math.max(0, totalDays - 1) * TAX_CYCLE_TICKS + (TAX_CYCLE_TICKS - clampedRemaining);
+        int clampedRemaining = Math.max(0, Math.min(DAY_CYCLE_TICKS, dayTicksRemaining));
+        return (long) Math.max(0, totalDays - 1) * DAY_CYCLE_TICKS + (DAY_CYCLE_TICKS - clampedRemaining);
     }
 
     /**
-     * Returns treasury log entries for the last in-game month (30 in-game days = 600 minutes = 10 hours),
+     * Returns treasury log entries for the last in-game month (30 in-game days = 2160 minutes = 36 hours),
      * ordered chronologically from oldest (left) to newest (right).
      */
     public List<TreasuryLogEntry> getMonthlyTreasuryLog() {
@@ -1330,7 +1368,7 @@ public class CharacterWorldData extends SavedData {
                 try {
                     LocalDateTime entryTime = LocalDateTime.parse(entry.timestamp(), fmt);
                     long mins = java.time.Duration.between(entryTime, now).toMinutes();
-                    inMonth = mins >= -5 && mins <= (MONTH_DAYS * 20L);
+                    inMonth = mins >= -5 && mins <= (MONTH_DAYS * 72L);
                 } catch (Exception ignored) {
                     inMonth = true;
                 }
@@ -1398,6 +1436,7 @@ public class CharacterWorldData extends SavedData {
         compoundTag.putLong(KEY_TREASURY, treasury);
         compoundTag.putInt(KEY_TAX_RATE, taxRate);
         compoundTag.putInt(KEY_TAX_TICKS, taxTicksRemaining);
+        compoundTag.putInt(KEY_DAY_TICKS, dayTicksRemaining);
         compoundTag.putInt(KEY_CURRENT_WEEK, currentWeek);
         compoundTag.putInt(KEY_CURRENT_DAY, currentDay);
         compoundTag.putInt(KEY_TOTAL_DAYS, totalDays);
@@ -1486,7 +1525,7 @@ public class CharacterWorldData extends SavedData {
                 worldData.taxRate = compoundTag.getInt(KEY_TAX_RATE);
             }
             if (compoundTag.contains(KEY_TAX_TICKS, Tag.TAG_ANY_NUMERIC)) {
-                worldData.taxTicksRemaining = compoundTag.getInt(KEY_TAX_TICKS);
+                worldData.taxTicksRemaining = Math.max(0, Math.min(TAX_CYCLE_TICKS, compoundTag.getInt(KEY_TAX_TICKS)));
             }
             if (compoundTag.contains(KEY_CURRENT_WEEK, Tag.TAG_ANY_NUMERIC)) {
                 worldData.currentWeek = Math.max(1, compoundTag.getInt(KEY_CURRENT_WEEK));
@@ -1497,10 +1536,16 @@ public class CharacterWorldData extends SavedData {
             if (compoundTag.contains(KEY_TOTAL_DAYS, Tag.TAG_ANY_NUMERIC)) {
                 worldData.totalDays = Math.max(1, compoundTag.getInt(KEY_TOTAL_DAYS));
             }
-            if (compoundTag.contains(KEY_WEEK_TICKS, Tag.TAG_ANY_NUMERIC)) {
-                worldData.weekTicksRemaining = compoundTag.getInt(KEY_WEEK_TICKS);
+            boolean hasDayTicks = compoundTag.contains(KEY_DAY_TICKS, Tag.TAG_ANY_NUMERIC);
+            if (hasDayTicks) {
+                worldData.dayTicksRemaining = Math.max(0, Math.min(DAY_CYCLE_TICKS, compoundTag.getInt(KEY_DAY_TICKS)));
             } else {
-                worldData.weekTicksRemaining = (7 - worldData.currentDay) * TAX_CYCLE_TICKS + worldData.taxTicksRemaining;
+                worldData.dayTicksRemaining = DAY_CYCLE_TICKS;
+            }
+            if (hasDayTicks && compoundTag.contains(KEY_WEEK_TICKS, Tag.TAG_ANY_NUMERIC)) {
+                worldData.weekTicksRemaining = Math.max(0, Math.min(WEEK_CYCLE_TICKS, compoundTag.getInt(KEY_WEEK_TICKS)));
+            } else {
+                worldData.weekTicksRemaining = (7 - worldData.currentDay) * DAY_CYCLE_TICKS + worldData.dayTicksRemaining;
             }
             if (compoundTag.contains(KEY_COMPLETED_ADVANCEMENTS, Tag.TAG_LIST)) {
                 ListTag advList = compoundTag.getList(KEY_COMPLETED_ADVANCEMENTS, Tag.TAG_STRING);

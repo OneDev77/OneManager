@@ -69,7 +69,7 @@ public record LeaveProfessionPacket(int professionId) implements CustomPacketPay
                     long remainingMs = pd.getLongCycleRemainingMs();
                     long hrs = remainingMs / 3600000L;
                     long mins = (remainingMs % 3600000L) / 60000L;
-                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали основную профессию в этом недельном цикле! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали основную профессию в этом цикле (раз в 2 дня)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
                     return;
                 }
                 double balance = EconomyManager.getBalance(player);
@@ -89,7 +89,7 @@ public record LeaveProfessionPacket(int professionId) implements CustomPacketPay
                     long remainingMs = pd.getLongCycleRemainingMs();
                     long hrs = remainingMs / 3600000L;
                     long mins = (remainingMs % 3600000L) / 60000L;
-                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали дополнительную профессию в этом недельном цикле! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали дополнительную профессию в этом цикле (раз в 2 дня)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
                     return;
                 }
                 double balance = EconomyManager.getBalance(player);
@@ -116,9 +116,9 @@ public record LeaveProfessionPacket(int professionId) implements CustomPacketPay
             Component successMsg = Component.literal("✔ Вы покинули профессию: ").withStyle(ChatFormatting.GREEN)
                     .append(Component.literal(prof.getTitle()).withStyle(ChatFormatting.WHITE));
             if (cat == ProfessionCategory.MAIN) {
-                successMsg = successMsg.copy().append(Component.literal(" (списано 500 $PR и 2 марки, лимит на неделю исчерпан)").withStyle(ChatFormatting.GRAY));
+                successMsg = successMsg.copy().append(Component.literal(" (списано 500 $PR и 2 марки, лимит на 2 дня исчерпан)").withStyle(ChatFormatting.GRAY));
             } else if (cat == ProfessionCategory.SECONDARY) {
-                successMsg = successMsg.copy().append(Component.literal(" (списано 250 $PR и 1 марка, лимит на неделю исчерпан)").withStyle(ChatFormatting.GRAY));
+                successMsg = successMsg.copy().append(Component.literal(" (списано 250 $PR и 1 марка, лимит на 2 дня исчерпан)").withStyle(ChatFormatting.GRAY));
             } else {
                 successMsg = successMsg.copy().append(Component.literal(" (бесплатно)").withStyle(ChatFormatting.GRAY));
             }

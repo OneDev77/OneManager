@@ -225,6 +225,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     }
 
     private int clientTaxTicksRemaining = 0;
+    private int clientDayTicksRemaining = 0;
     private int clientWeekTicksRemaining = 0;
     private int clientWeek = 1;
     private int clientDay = 1;
@@ -259,6 +260,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         super(Component.literal("OneHouse3"));
         this.worldData = worldData != null ? worldData : new CharacterWorldData();
         this.clientTaxTicksRemaining = this.worldData.getTaxTicksRemaining();
+        this.clientDayTicksRemaining = this.worldData.getDayTicksRemaining();
         this.clientWeekTicksRemaining = this.worldData.getWeekTicksRemaining();
         this.clientWeek = this.worldData.getCurrentWeek();
         this.clientDay = this.worldData.getCurrentDay();
@@ -270,6 +272,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     public void updateData(CharacterWorldData newWorldData) {
         this.worldData = newWorldData != null ? newWorldData : new CharacterWorldData();
         this.clientTaxTicksRemaining = this.worldData.getTaxTicksRemaining();
+        this.clientDayTicksRemaining = this.worldData.getDayTicksRemaining();
         this.clientWeekTicksRemaining = this.worldData.getWeekTicksRemaining();
         this.clientWeek = this.worldData.getCurrentWeek();
         this.clientDay = this.worldData.getCurrentDay();
@@ -483,7 +486,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         // Cycle Timers (Week & Day)
         cycleTimerLabel = Components.label(Component.literal(formatCycleTimers()).withColor(0xFFB0B7C3));
-        cycleTimerLabel.tooltip(Component.literal("Игровой календарь OneHouse3:\n• Неделя: 140 минут (сброс профессий и недельные грамоты)\n• День: 20 минут (налоговый цикл списания $PR)").withStyle(ChatFormatting.GRAY));
+        cycleTimerLabel.tooltip(Component.literal("Игровой календарь OneHouse3:\n• Неделя: 8ч 24м (504 мин., 7 игровых дней)\n• День: 72 минуты (48 мин. день и 24 мин. ночь)\n• Налог: каждые 24 минуты (3 раза в день)\n• Грамоты и смена профессий: 1 раз в 2 дня (144 мин.)").withStyle(ChatFormatting.GRAY));
         headerBar.child(cycleTimerLabel);
 
         // Spacer to push right-hand widgets
@@ -1146,8 +1149,8 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         LabelComponent nameLabel = Components.label(Component.literal(charName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
         headerBox.child(nameLabel);
 
-        // 1c. Heading "Недельные грамоты (=ваши профессии)"
-        LabelComponent grantsTitle = Components.label(Component.literal("Недельные грамоты (=ваши профессии)").withStyle(ChatFormatting.GRAY));
+        // 1c. Heading "Грамоты (=ваши профессии, раз в 2 дня)"
+        LabelComponent grantsTitle = Components.label(Component.literal("Грамоты (=ваши профессии, раз в 2 дня)").withStyle(ChatFormatting.GRAY));
         grantsTitle.margins(Insets.top(2));
         headerBox.child(grantsTitle);
 
@@ -1161,7 +1164,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         TextureIconComponent brandIcon = new TextureIconComponent(ICON_STATE_BRAND, 16);
         brandRow.child(countLabel);
         brandRow.child(brandIcon);
-        brandRow.tooltip(Component.literal("Недельные грамоты: раз в неделю (140 мин.) на ваш счёт начисляются Гос. Марки (" + weeklyGrantsCount + " шт.).").withStyle(ChatFormatting.GRAY));
+        brandRow.tooltip(Component.literal("Грамоты: 1 раз в 2 дня (144 мин.) на ваш счёт начисляются Гос. Марки (" + weeklyGrantsCount + " шт.).").withStyle(ChatFormatting.GRAY));
         headerBox.child(brandRow);
 
         scrollContent.child(headerBox);
@@ -1616,12 +1619,12 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         }
         String fullTip = "Покинуть профессию «" + prof.getTitle() + "»\nЦена: " + costTip;
         if (onCooldown && pd != null) {
-            long remMs = clientWeekTicksRemaining > 0 ? (clientWeekTicksRemaining * 50L) : pd.getLongCycleRemainingMs();
+            long remMs = pd.getLongCycleRemainingMs();
             long hrs = remMs / 3600000L;
             long mins = (remMs % 3600000L) / 60000L;
-            fullTip += "\n⏳ Кулдаун длинного цикла: " + hrs + "ч " + mins + "м";
+            fullTip += "\n⏳ Кулдаун цикла: " + hrs + "ч " + mins + "м";
         } else {
-            fullTip += "\nЛимит: 1 раз в неделю (140 мин.)";
+            fullTip += "\nЛимит: 1 раз в 2 дня (144 мин.)";
         }
 
         FlowLayout leaveBtn = createIconButton("✕", 14, 14, 1, 0xFF2A1C1E, 0xFF3D2226, 0xFF8A3030, () -> openLeaveProfessionModal(prof));
@@ -1739,7 +1742,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         FlowLayout limitRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.content());
         limitRow.child(Components.label(Component.literal("Лимит цикла: ").withStyle(ChatFormatting.DARK_GRAY)));
-        limitRow.child(Components.label(Component.literal("1 смена в неделю (140 мин.)").withStyle(ChatFormatting.GRAY)));
+        limitRow.child(Components.label(Component.literal("1 смена в 2 дня (144 мин.)").withStyle(ChatFormatting.GRAY)));
         modal.child(limitRow);
 
         if (onCooldown && pd != null) {
@@ -3935,7 +3938,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         }
         modal.child(tiersRow);
 
-        long remainingResetMs = clientWeekTicksRemaining > 0 ? (clientWeekTicksRemaining * 50L) : (pd != null ? pd.getLongCycleRemainingMs() : PlayerCharacterData.BRAND_RESET_INTERVAL_MS);
+        long remainingResetMs = pd != null ? pd.getLongCycleRemainingMs() : PlayerCharacterData.BRAND_RESET_INTERVAL_MS;
         int remHours = (int) (remainingResetMs / 3600000L);
         int remMins = (int) ((remainingResetMs % 3600000L) / 60000L);
         int remSecs = (int) ((remainingResetMs % 60000L) / 1000L);
@@ -4049,7 +4052,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         modalHeader.child(xBtn);
         modal.child(modalHeader);
         modal.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF38311B)).margins(Insets.bottom(4)));
-        LabelComponent taxDesc = Components.label(Component.literal("Ставка налога начисляется всем игрокам в задолженность каждые 20 минут.").withStyle(ChatFormatting.GRAY));
+        LabelComponent taxDesc = Components.label(Component.literal("Ставка налога начисляется всем игрокам в задолженность каждые 24 минуты (3 раза в день).").withStyle(ChatFormatting.GRAY));
         taxDesc.maxWidth(236);
         modal.child(taxDesc);
 
@@ -4390,7 +4393,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         modalHeader.child(headerIcon);
 
         modalHeader.child(Components.label(Component.literal("График Казны").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
-        modalHeader.child(Components.label(Component.literal("(30 игровых дней / 600 мин)").withStyle(ChatFormatting.GRAY)));
+        modalHeader.child(Components.label(Component.literal("(30 игровых дней / 36 ч)").withStyle(ChatFormatting.GRAY)));
         modalHeader.child(Components.spacer());
 
         FlowLayout xBtn = createIconButton("✕", 16, 16, 2, 0xFF22262E, 0xFF353B47, 0xFF4A5263, overlay::remove);
@@ -4485,6 +4488,12 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
             clientTaxTicksRemaining--;
         } else {
             clientTaxTicksRemaining = CharacterWorldData.TAX_CYCLE_TICKS;
+        }
+
+        if (clientDayTicksRemaining > 0) {
+            clientDayTicksRemaining--;
+        } else {
+            clientDayTicksRemaining = CharacterWorldData.DAY_CYCLE_TICKS;
             clientDay++;
             if (clientDay > 7) {
                 clientDay = 1;
@@ -4518,10 +4527,11 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         int wSecs = weekSecsTotal % 60;
         String weekTimeStr = String.format("%02d:%02d:%02d", wHrs, wMins, wSecs);
 
-        int daySecsTotal = Math.max(0, clientTaxTicksRemaining / 20);
-        int dMins = daySecsTotal / 60;
+        int daySecsTotal = Math.max(0, clientDayTicksRemaining / 20);
+        int dHrs = daySecsTotal / 3600;
+        int dMins = (daySecsTotal % 3600) / 60;
         int dSecs = daySecsTotal % 60;
-        String dayTimeStr = String.format("%02d:%02d", dMins, dSecs);
+        String dayTimeStr = String.format("%02d:%02d:%02d", dHrs, dMins, dSecs);
 
         return String.format("Неделя %d (%s)   День %d (%s)", clientWeek, weekTimeStr, clientDay, dayTimeStr);
     }

@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Interactive left-to-right line graph component for Treasury income & expenses over the last in-game month
- * (30 in-game days = 600 minutes = 10 hours).
+ * (30 in-game days = 2160 minutes = 36 hours).
  * Displays 3 marks on the left (Highest, Average, Lowest), colored action dots (green/red/yellow),
  * and per-dot hover tooltips showing the exact TreasuryLogEntry.
  */

@@ -43,7 +43,7 @@ public record SetTaxRatePacket(int newTaxRate) implements CustomPacketPayload {
                 player.server.getPlayerList().broadcastSystemMessage(
                         Component.literal("⚖ Ставка налога установлена: ").withStyle(ChatFormatting.GOLD)
                                 .append(Component.literal(rate + " $PR").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-                                .append(Component.literal(" каждые 20 минут.").withStyle(ChatFormatting.GRAY)),
+                                .append(Component.literal(" каждые 24 минуты (3 раза в день).").withStyle(ChatFormatting.GRAY)),
                         false
                 );
             } else {

@@ -187,7 +187,7 @@ public class FactionDataTest {
         FactionData fd = new FactionData(UUID.randomUUID(), "Тест", "", "", "", 0x336699);
         fd.setFoundedDay(12);
 
-        // Old entry outside 2h 20m (168,000 ticks) window
+        // Old entry outside 2h 24m (172,800 ticks) window
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 999, "Старый доход", "День 1", 1_000L));
         // Fresh entries inside window at tick 200,000
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 300, "Доход с жителей", "День 2", 180_000L));
@@ -206,7 +206,7 @@ public class FactionDataTest {
         fd.refreshPublicHistorySnapshot(200_000L);
         assertEquals(3, fd.getPublicHistorySnapshot().size());
 
-        // New live entry after snapshot does NOT appear in public snapshot until next 2h 20m refresh
+        // New live entry after snapshot does NOT appear in public snapshot until next 2h 24m refresh
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 150, "Свежий доход", "День 2", 205_000L));
         assertEquals(4, fd.getRecentLiveHistory(205_000L).size());
         assertEquals(3, fd.getPublicHistorySnapshot().size());
