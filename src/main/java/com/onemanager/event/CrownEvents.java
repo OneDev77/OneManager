@@ -203,7 +203,7 @@ public class CrownEvents {
                 worldData.applyDailyReputationDrift();
             }
 
-            if (worldData.isTwoDayCycleCompletedThisTick()) {
+            if (worldData.isDayCompletedThisTick()) {
                 worldData.refreshAllFactionHistorySnapshots();
             }
 
@@ -221,7 +221,7 @@ public class CrownEvents {
                     if (granted > 0) {
                         worldData.setDirty();
                         sp.sendSystemMessage(
-                                Component.literal("📜 Грамоты за профессии: вам начислено ")
+                                Component.literal("📜 Дневные грамоты: вам начислено ")
                                         .withStyle(ChatFormatting.GOLD)
                                         .append(Component.literal("+" + granted + " Гос. Марок").withStyle(ChatFormatting.GREEN))
                                         .append(Component.literal(" на счёт за занятые профессии!").withStyle(ChatFormatting.GRAY))

@@ -496,10 +496,10 @@ public final class MyFactionPanelBuilder {
 
         FlowLayout logHeader = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(16));
         logHeader.verticalAlignment(VerticalAlignment.CENTER);
-        logHeader.child(Components.label(Component.literal("История за 2 дня (2ч 24м)").withColor(theme.dominantGlowArgb())));
+        logHeader.child(Components.label(Component.literal("История за день (72 мин.)").withColor(theme.dominantGlowArgb())));
         logHeader.child(hSpacer());
         logHeader.child(Components.label(
-                Component.literal(isMyFaction ? "В реальном времени" : "Обновляется раз в 2ч 24м")
+                Component.literal(isMyFaction ? "В реальном времени" : "Обновляется раз в день (72 мин.)")
                         .withStyle(ChatFormatting.GRAY)
         ));
         logPanel.child(logHeader);
@@ -510,7 +510,7 @@ public final class MyFactionPanelBuilder {
 
         if (entries.isEmpty()) {
             LabelComponent emptyLbl = Components.label(
-                    Component.literal("За последние 2 игровых дня записей дохода или вербовок пока нет.").withStyle(ChatFormatting.DARK_GRAY)
+                    Component.literal("За последний игровой день записей дохода или вербовок пока нет.").withStyle(ChatFormatting.DARK_GRAY)
             );
             emptyLbl.maxWidth(420);
             listCol.child(emptyLbl);
@@ -558,14 +558,14 @@ public final class MyFactionPanelBuilder {
         rightSummaryCol.gap(12);
 
         rightSummaryCol.child(createSummaryStatBox(
-                "Доход за 2 дня",
+                "Доход за день",
                 (summary.totalMoneyDelta() > 0 ? "+" : "") + summary.totalMoneyDelta() + " $PR",
                 summary.totalMoneyDelta(),
                 theme
         ));
 
         rightSummaryCol.child(createSummaryStatBox(
-                "Вербовки за 2 дня",
+                "Вербовки за день",
                 (summary.totalNpcDelta() > 0 ? "+" : "") + summary.totalNpcDelta() + " жит.",
                 summary.totalNpcDelta(),
                 theme
@@ -635,11 +635,13 @@ public final class MyFactionPanelBuilder {
         container.padding(Insets.of(8));
         container.gap(6);
 
-        // Top Header (StackLayout): dead-center Title + Weekly Total on bottom, Left Red & Right Green buttons on top
-        StackLayout topRow = Containers.stack(Sizing.fill(100), Sizing.fixed(28));
+        // Top Header: Centered group [Title + Weekly Total] + [Green Recruit Token on right]
+        FlowLayout topRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(28));
+        topRow.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        topRow.gap(12);
 
-        FlowLayout centerTitleCol = Containers.verticalFlow(Sizing.fill(100), Sizing.fill(100));
-        centerTitleCol.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        FlowLayout centerTitleCol = Containers.verticalFlow(Sizing.content(), Sizing.content());
+        centerTitleCol.horizontalAlignment(HorizontalAlignment.CENTER);
         centerTitleCol.gap(1);
 
         String titleStr = (isMyFaction ? "Ваши последователи: " : "Последователи: ") + followers.size();
@@ -676,25 +678,7 @@ public final class MyFactionPanelBuilder {
         topRow.child(centerTitleCol);
 
         if (isMyFaction) {
-            FlowLayout tokenButtonsRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.fill(100));
-            tokenButtonsRow.verticalAlignment(VerticalAlignment.CENTER);
-
-            tokenButtonsRow.child(createTokenActionButton(
-                    new ItemStack(Items.SHEARS),
-                    "Жетон расторжения",
-                    "Жетон расторжения отношений\nКупить жетон на снятие вербовки с жителя",
-                    0xFF2B1418, 0xFF3E1C22, 0xFFD9444A,
-                    () -> openTokenStubModal(
-                            host,
-                            "Жетон расторжения отношений",
-                            "Здесь будет меню покупки жетона для расторжения отношений и снятия вербовки с жителя вашей фракции.\n\nФункционал покупки и управления НПС жителями находится в разработке.",
-                            0xFFD9444A
-                    )
-            ));
-
-            tokenButtonsRow.child(hSpacer());
-
-            tokenButtonsRow.child(createTokenActionButton(
+            topRow.child(createTokenActionButton(
                     new ItemStack(Items.EMERALD),
                     "Жетон вербовки",
                     "Жетон вербовки жителя\nКупить жетон на вербовку нейтрального жителя во фракцию",
@@ -706,8 +690,6 @@ public final class MyFactionPanelBuilder {
                             0xFF3FB950
                     )
             ));
-
-            topRow.child(tokenButtonsRow);
         }
         container.child(topRow);
         container.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofArgb(theme.borderSubtleArgb())));

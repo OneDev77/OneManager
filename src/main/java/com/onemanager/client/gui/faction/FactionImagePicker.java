@@ -3,6 +3,10 @@ package com.onemanager.client.gui.faction;
 import com.onemanager.OneManager;
 import com.onemanager.faction.FactionLogoStorage;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.PointerBuffer;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -20,8 +24,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Opens an OS native file picker asynchronously (without blocking the OpenGL render thread),
- * reads the selected image, scales it proportionally into a square PNG <= 64 KB, and returns it
+ * Opens an OS native file picker asynchronously on top of Minecraft without minimizing the game
+ * (temporarily disables GLFW_AUTO_ICONIFY and uses LWJGL TinyFileDialogs in-process),
+ * scales the selected image proportionally into a square PNG <= 64 KB, and returns it
  * on the Minecraft client thread.
  */
 public final class FactionImagePicker {
@@ -37,6 +42,16 @@ public final class FactionImagePicker {
             return;
         }
 
+        Minecraft mc = Minecraft.getInstance();
+        long windowHandle = mc.getWindow() != null ? mc.getWindow().getWindow() : 0L;
+        if (windowHandle != 0L) {
+            try {
+                // Prevent fullscreen / borderless Minecraft from auto-minimizing when file dialog takes focus
+                GLFW.glfwSetWindowAttrib(windowHandle, GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
+            } catch (Throwable ignored) {
+            }
+        }
+
         CompletableFuture.runAsync(() -> {
             try {
                 Path selected = openOsFileDialog();
@@ -44,7 +59,7 @@ public final class FactionImagePicker {
                     return;
                 }
                 byte[] pngBytes = processImageFile(selected);
-                Minecraft.getInstance().execute(() -> {
+                mc.execute(() -> {
                     if (onSuccess != null) {
                         onSuccess.accept(pngBytes);
                     }
@@ -52,13 +67,22 @@ public final class FactionImagePicker {
             } catch (Exception e) {
                 OneManager.LOGGER.error("Failed to pick/process faction logo image", e);
                 String msg = e.getMessage() != null ? e.getMessage() : "Не удалось загрузить изображение";
-                Minecraft.getInstance().execute(() -> {
+                mc.execute(() -> {
                     if (onError != null) {
                         onError.accept(msg);
                     }
                 });
             } finally {
                 PICKER_OPEN.set(false);
+                if (windowHandle != 0L) {
+                    mc.execute(() -> {
+                        try {
+                            GLFW.glfwSetWindowAttrib(windowHandle, GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_TRUE);
+                            GLFW.glfwFocusWindow(windowHandle);
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                }
             }
         });
     }
@@ -108,14 +132,36 @@ public final class FactionImagePicker {
     }
 
     private static Path openOsFileDialog() throws Exception {
+        // Prefer LWJGL TinyFileDialogs: native in-process dialog that opens cleanly on top without spawning a console
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            PointerBuffer filters = stack.mallocPointer(3);
+            filters.put(stack.UTF8("*.png"));
+            filters.put(stack.UTF8("*.jpg"));
+            filters.put(stack.UTF8("*.jpeg"));
+            filters.flip();
+
+            String selected = TinyFileDialogs.tinyfd_openFileDialog(
+                    "Выберите символ фракции",
+                    "",
+                    filters,
+                    "Изображения (*.png, *.jpg, *.jpeg)",
+                    false
+            );
+            return (selected != null && !selected.isBlank()) ? Path.of(selected.trim()) : null;
+        } catch (Throwable t) {
+            OneManager.LOGGER.warn("TinyFileDialogs unavailable, falling back to OS file dialog", t);
+        }
+
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.contains("win")) {
             String psScript = "Add-Type -AssemblyName System.Windows.Forms; "
+                    + "$owner = New-Object System.Windows.Forms.Form; $owner.TopMost = $true; "
                     + "$dlg = New-Object System.Windows.Forms.OpenFileDialog; "
                     + "$dlg.Title = 'Выберите символ фракции'; "
                     + "$dlg.Filter = 'Изображения (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|All files (*.*)|*.*'; "
-                    + "if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.FileName }";
-            Process proc = new ProcessBuilder("powershell.exe", "-NoProfile", "-STA", "-Command", psScript)
+                    + "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.FileName }; "
+                    + "$owner.Dispose()";
+            Process proc = new ProcessBuilder("powershell.exe", "-WindowStyle", "Hidden", "-NoProfile", "-STA", "-Command", psScript)
                     .redirectErrorStream(true)
                     .start();
             String output = readSinglePathLine(proc);

@@ -80,6 +80,7 @@ public class CharacterWorldData extends SavedData {
     public static final String KEY_NEUTRAL_NPC_COUNT = "faction_neutral_npc_count";
     public static final String KEY_FACTIONS_SEEDED = "factions_seeded";
     public static final String KEY_NPC_VILLAGERS = "faction_npc_villagers";
+    public static final String KEY_VILLAGER_KILL_REP_COOLDOWN_UNTIL = "villager_kill_rep_cooldown_until_tick";
 
     public static final int DEFAULT_TAX_RATE = 10;
     public static final int TAX_CYCLE_TICKS = 28_800; // 24 minutes (24 * 60 * 20) = 1/3 in-game day (3x per day)
@@ -122,6 +123,7 @@ public class CharacterWorldData extends SavedData {
     private int totalNpcPopulation = FactionManager.DEFAULT_TEST_TOTAL_NPC;
     private int neutralNpcCount = FactionManager.DEFAULT_TEST_NEUTRAL_NPC;
     private boolean factionsSeeded = false;
+    private long villagerKillRepCooldownUntilTick = 0L;
 
     public static final SavedData.Factory<CharacterWorldData> FACTORY = new SavedData.Factory<>(
             CharacterWorldData::new,
@@ -1031,6 +1033,24 @@ public class CharacterWorldData extends SavedData {
         setDirty();
     }
 
+    public long getVillagerKillRepCooldownUntilTick() {
+        return villagerKillRepCooldownUntilTick;
+    }
+
+    public long getRemainingVillagerKillRepCooldownTicks(long currentGameTime) {
+        return Math.max(0L, villagerKillRepCooldownUntilTick - currentGameTime);
+    }
+
+    public void startVillagerKillRepCooldown(long currentGameTime, long durationTicks) {
+        this.villagerKillRepCooldownUntilTick = Math.max(0L, currentGameTime) + Math.max(0L, durationTicks);
+        setDirty();
+    }
+
+    public void clearVillagerKillRepCooldown() {
+        this.villagerKillRepCooldownUntilTick = 0L;
+        setDirty();
+    }
+
     /**
      * Ticks the tax (24m), day (72m), and week (504m) cycle timers.
      * Returns true when a 24-minute tax cycle completes (3 times per day).
@@ -1539,6 +1559,7 @@ public class CharacterWorldData extends SavedData {
             npcList.add(v.toNBT());
         }
         compoundTag.put(KEY_NPC_VILLAGERS, npcList);
+        compoundTag.putLong(KEY_VILLAGER_KILL_REP_COOLDOWN_UNTIL, villagerKillRepCooldownUntilTick);
 
         return compoundTag;
     }
@@ -1577,6 +1598,9 @@ public class CharacterWorldData extends SavedData {
             }
             if (compoundTag.contains(KEY_TOTAL_DAYS, Tag.TAG_ANY_NUMERIC)) {
                 worldData.totalDays = Math.max(1, compoundTag.getInt(KEY_TOTAL_DAYS));
+            }
+            if (compoundTag.contains(KEY_VILLAGER_KILL_REP_COOLDOWN_UNTIL, Tag.TAG_ANY_NUMERIC)) {
+                worldData.villagerKillRepCooldownUntilTick = Math.max(0L, compoundTag.getLong(KEY_VILLAGER_KILL_REP_COOLDOWN_UNTIL));
             }
             boolean hasDayTicks = compoundTag.contains(KEY_DAY_TICKS, Tag.TAG_ANY_NUMERIC);
             if (hasDayTicks) {

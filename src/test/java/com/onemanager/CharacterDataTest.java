@@ -499,8 +499,8 @@ public class CharacterDataTest {
 
     @Test
     public void testWeeklyCycleAndGrants() {
-        assertEquals(144 * 60 * 1000L, PlayerCharacterData.BRAND_RESET_INTERVAL_MS);
-        assertEquals(172_800, PlayerCharacterData.BRAND_CYCLE_TICKS);
+        assertEquals(72 * 60 * 1000L, PlayerCharacterData.BRAND_RESET_INTERVAL_MS);
+        assertEquals(86_400, PlayerCharacterData.BRAND_CYCLE_TICKS);
 
         UUID uuid = UUID.randomUUID();
         PlayerCharacterData data = new PlayerCharacterData(uuid);

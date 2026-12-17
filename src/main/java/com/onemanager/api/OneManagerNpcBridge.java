@@ -34,6 +34,7 @@ import java.util.UUID;
 public final class OneManagerNpcBridge {
 
     public static final String ONETRADE_MOD_ID = "onetrade";
+    public static final long VILLAGER_KILL_REP_COOLDOWN_TICKS = 12_000L; // 10 minutes (600s * 20 ticks)
 
     @Nullable
     private static Boolean testOneTradeLoadedOverride = null;
@@ -43,6 +44,10 @@ public final class OneManagerNpcBridge {
     public record VillagerSpawnCost(int stateBrands, long sprCost) {}
 
     public record PopulationBonus(int tierIndex, String milestoneTitle, int bonusMainSlots, int bonusSecondarySlots) {}
+
+    public record PlayerFunds(int stateBrands, long sprBalance) {}
+
+    public record FactionSummary(UUID factionId, String name, int colorRgb) {}
 
     public static void setTestOneTradeLoadedOverride(@Nullable Boolean override) {
         testOneTradeLoadedOverride = override;
@@ -95,6 +100,59 @@ public final class OneManagerNpcBridge {
         }
         CharacterWorldData worldData = CharacterWorldData.get(server);
         return computeVillagerSpawnCost(worldData.getNpcVillagers().size(), workingRole);
+    }
+
+    public static PlayerFunds getPlayerFunds(@Nullable ServerPlayer player) {
+        if (player == null || player.server == null) {
+            return new PlayerFunds(0, 0L);
+        }
+        CharacterWorldData worldData = CharacterWorldData.get(player.server);
+        int accountBrands = worldData.getStateBrands(player.getUUID());
+        int invBrands = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.is(ModItems.STATE_BRAND.get())) {
+                invBrands += stack.getCount();
+            }
+        }
+        long sprBalance = (long) Math.floor(Math.max(0.0, EconomyManager.getBalance(player)));
+        return new PlayerFunds(accountBrands + invBrands, sprBalance);
+    }
+
+    public static int getLiveVillagerCount(@Nullable MinecraftServer server) {
+        if (server == null) return 0;
+        return CharacterWorldData.get(server).getNpcVillagers().size();
+    }
+
+    public static int getCurrentTotalDays(@Nullable MinecraftServer server) {
+        if (server == null) return 1;
+        return Math.max(1, CharacterWorldData.get(server).getTotalDays());
+    }
+
+    @Nullable
+    public static NpcVillagerEntry getVillager(@Nullable MinecraftServer server, @Nullable UUID villagerId) {
+        if (server == null || villagerId == null) return null;
+        for (NpcVillagerEntry v : CharacterWorldData.get(server).getNpcVillagers()) {
+            if (villagerId.equals(v.getId())) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    public static FactionSummary getVillagerFaction(@Nullable MinecraftServer server, @Nullable UUID villagerId) {
+        if (server == null || villagerId == null) return null;
+        CharacterWorldData worldData = CharacterWorldData.get(server);
+        for (NpcVillagerEntry v : worldData.getNpcVillagers()) {
+            if (villagerId.equals(v.getId()) && v.getFactionId() != null) {
+                FactionData faction = worldData.getFactionById(v.getFactionId());
+                if (faction != null) {
+                    return new FactionSummary(faction.getId(), faction.getName(), faction.getColorRgb());
+                }
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -170,6 +228,16 @@ public final class OneManagerNpcBridge {
 
         CharacterWorldData worldData = CharacterWorldData.get(server);
         List<NpcVillagerEntry> updated = new ArrayList<>(worldData.getNpcVillagers());
+        for (NpcVillagerEntry existing : updated) {
+            if (existing.getId().equals(entry.getId())) {
+                if (entry.getFactionId() == null && existing.getFactionId() != null) {
+                    entry.setFactionId(existing.getFactionId());
+                    entry.setRecruitedDate(existing.getRecruitedDate());
+                    entry.setRecruitedDay(existing.getRecruitedDay());
+                }
+                break;
+            }
+        }
         updated.removeIf(v -> v.getId().equals(entry.getId()));
         updated.add(entry);
 
@@ -218,7 +286,7 @@ public final class OneManagerNpcBridge {
 
     /**
      * Applies Knyaz reputation penalty upon killing a custom State Villager:
-     * penalty = clampRank(villagerLevel) * 3.
+     * penalty = clampRank(villagerLevel) * 3, subject to a global 10-minute cooldown.
      */
     public static int onStateVillagerKilled(ServerLevel level, int villagerLevel, @Nullable Entity killer) {
         if (level == null || level.getServer() == null) return 0;
@@ -227,7 +295,12 @@ public final class OneManagerNpcBridge {
 
         CharacterWorldData worldData = CharacterWorldData.get(level.getServer());
         if (!worldData.hasKnyaz()) {
-            return penalty;
+            return 0;
+        }
+
+        long now = level.getGameTime();
+        if (worldData.getRemainingVillagerKillRepCooldownTicks(now) > 0L) {
+            return 0;
         }
 
         String killerName = killer != null ? killer.getName().getString() : "Неизвестно";
@@ -236,6 +309,7 @@ public final class OneManagerNpcBridge {
                 killerName + " (Гибель жителя ур. " + clampedLevel + ")"
         );
         if (appliedDelta != 0) {
+            worldData.startVillagerKillRepCooldown(now, VILLAGER_KILL_REP_COOLDOWN_TICKS);
             NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
 
             ServerPlayer knyazPlayer = worldData.getKnyazUuid() != null
@@ -243,12 +317,39 @@ public final class OneManagerNpcBridge {
                     : null;
             if (knyazPlayer != null) {
                 knyazPlayer.sendSystemMessage(
-                        Component.literal("⚖ Репутация Князя снижена на " + appliedDelta + " (погиб житель ур. " + clampedLevel + ")")
+                        Component.literal("⚖ Репутация Князя снижена на " + appliedDelta
+                                + " (погиб житель ур. " + clampedLevel + "). Кд штрафа: 10 мин.")
                                 .withStyle(ChatFormatting.RED)
                 );
             }
         }
         return -appliedDelta;
+    }
+
+    public static void clearVillagerKillRepCooldown(@Nullable MinecraftServer server) {
+        if (server == null) return;
+        CharacterWorldData worldData = CharacterWorldData.get(server);
+        worldData.clearVillagerKillRepCooldown();
+        NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
+    }
+
+    public static boolean tryChargeSpr(@Nullable ServerPlayer player, long amount, String failureMessage) {
+        if (player == null || player.server == null) return false;
+        if (amount <= 0L || player.isCreative()) return true;
+
+        double money = EconomyManager.getBalance(player);
+        if (money < amount) {
+            String msg = (failureMessage != null && !failureMessage.isBlank())
+                    ? failureMessage
+                    : "Недостаточно средств (требуется " + amount + " $PR).";
+            player.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
+            return false;
+        }
+        if (!EconomyManager.deductBalance(player, amount)) {
+            player.sendSystemMessage(Component.literal("Ошибка списания $PR со счёта!").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return true;
     }
 
     public static int getTotalSettlementPopulation(@Nullable CharacterWorldData worldData) {

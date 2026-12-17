@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 
 /**
- * Single log entry in a faction's 2-day (2h 24m = 144 min = 172,800 ticks) history:
+ * Single log entry in a faction's 1-day (72 min = 86,400 ticks) history:
  * money income from residents, NPC recruitment, or NPC loss.
  */
 public record FactionHistoryEntry(
@@ -16,8 +16,8 @@ public record FactionHistoryEntry(
         String timestamp,
         long gameTick
 ) {
-    /** 1 full OneHouse3 long cycle = 2h 24m = 144 min = 2 in-game days = 172,800 ticks. */
-    public static final long HISTORY_DAY_TICKS = CharacterWorldData.TWO_DAY_CYCLE_TICKS;
+    /** 1 full OneHouse3 in-game day = 72 min = 86,400 ticks. */
+    public static final long HISTORY_DAY_TICKS = CharacterWorldData.DAY_CYCLE_TICKS;
 
     public static final String KEY_TYPE = "type";
     public static final String KEY_DELTA = "delta";

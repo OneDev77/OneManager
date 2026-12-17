@@ -49,8 +49,8 @@ public class PlayerCharacterData {
     public static final String KEY_REPUTATION_COOLDOWNS = "reputationCooldowns";
 
     public static final int[] BRAND_PROGRESSION = {250, 500, 1000, 2000, 4000, 8000, 16000};
-    public static final int BRAND_CYCLE_TICKS = CharacterWorldData.TWO_DAY_CYCLE_TICKS; // 172,800 ticks = 144 minutes (2 in-game days = 2h 24m)
-    public static final long BRAND_RESET_INTERVAL_MS = 144 * 60 * 1000L; // 144 minutes = 2 in-game days = 2h 24m (Long Cycle)
+    public static final int BRAND_CYCLE_TICKS = CharacterWorldData.DAY_CYCLE_TICKS; // 86,400 ticks = 72 minutes (1 full in-game day)
+    public static final long BRAND_RESET_INTERVAL_MS = 72 * 60 * 1000L; // 72 minutes = 1 in-game day (Daily cycle)
 
     private final UUID playerUuid;
     private String lastKnownPlayerName = "";
@@ -601,8 +601,8 @@ public class PlayerCharacterData {
 
     /**
      * Advances the brand timer only while the player is in the world (online).
-     * When reaching BRAND_CYCLE_TICKS (172 800 ticks = 144 min = 2 days), resets cycle cooldowns
-     * and grants State Brands based on the number of currently occupied professions.
+     * When reaching BRAND_CYCLE_TICKS (86 400 ticks = 72 min = 1 day), resets cycle cooldowns
+     * and grants State Brands ("Дневные грамоты") based on the number of currently occupied professions.
      *
      * @param ticks Ticks to advance.
      * @return Number of State Brands granted, or 0 if cycle did not complete.

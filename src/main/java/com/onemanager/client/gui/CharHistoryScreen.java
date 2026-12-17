@@ -487,7 +487,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         // Cycle Timers (Week & Day)
         cycleTimerLabel = Components.label(Component.literal(formatCycleTimers()).withColor(0xFFB0B7C3));
-        cycleTimerLabel.tooltip(Component.literal("Игровой календарь OneHouse3:\n• Неделя: 8ч 24м (504 мин., 7 игровых дней)\n• День: 72 минуты (48 мин. день и 24 мин. ночь)\n• Налог: каждые 24 минуты (3 раза в день)\n• Грамоты и смена профессий: 1 раз в 2 дня (144 мин.)").withStyle(ChatFormatting.GRAY));
+        cycleTimerLabel.tooltip(Component.literal("Игровой календарь OneHouse3:\n• Неделя: 8ч 24м (504 мин., 7 игровых дней)\n• День: 72 минуты (48 мин. день и 24 мин. ночь)\n• Налог: каждые 24 минуты (3 раза в день)\n• Дневные грамоты и смена профессий: 1 раз в день (72 мин.)").withStyle(ChatFormatting.GRAY));
         headerBar.child(cycleTimerLabel);
 
         // Spacer to push right-hand widgets
@@ -1147,11 +1147,11 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         String charName = (myData != null && myData.hasActiveCharacter() && !myData.getActiveCharacter().getName().isEmpty())
                 ? myData.getActiveCharacter().getName()
                 : (Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getScoreboardName() : "Персонаж");
-        LabelComponent nameLabel = Components.label(Component.literal(charName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+        LabelComponent nameLabel = Components.label(Component.literal(charName).withStyle(ChatFormatting.WHITE));
         headerBox.child(nameLabel);
 
-        // 1c. Heading "Грамоты (=ваши профессии, раз в 2 дня)"
-        LabelComponent grantsTitle = Components.label(Component.literal("Грамоты (=ваши профессии, раз в 2 дня)").withStyle(ChatFormatting.GRAY));
+        // 1c. Heading "Дневные грамоты (=ваши профессии, раз в день)"
+        LabelComponent grantsTitle = Components.label(Component.literal("Дневные грамоты (=ваши профессии, раз в день)").withStyle(ChatFormatting.GRAY));
         grantsTitle.margins(Insets.top(2));
         headerBox.child(grantsTitle);
 
@@ -1161,11 +1161,11 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         brandRow.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
         brandRow.gap(5);
 
-        LabelComponent countLabel = Components.label(Component.literal(String.valueOf(weeklyGrantsCount)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        LabelComponent countLabel = Components.label(Component.literal(String.valueOf(weeklyGrantsCount)).withStyle(ChatFormatting.GOLD));
         TextureIconComponent brandIcon = new TextureIconComponent(ICON_STATE_BRAND, 16);
         brandRow.child(countLabel);
         brandRow.child(brandIcon);
-        brandRow.tooltip(Component.literal("Грамоты: 1 раз в 2 дня (144 мин.) на ваш счёт начисляются Гос. Марки (" + weeklyGrantsCount + " шт.).").withStyle(ChatFormatting.GRAY));
+        brandRow.tooltip(Component.literal("Дневные грамоты: 1 раз в день (72 мин.) на ваш счёт начисляются Гос. Марки (" + weeklyGrantsCount + " шт.).").withStyle(ChatFormatting.GRAY));
         headerBox.child(brandRow);
 
         scrollContent.child(headerBox);
@@ -1625,7 +1625,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
             long mins = (remMs % 3600000L) / 60000L;
             fullTip += "\n⏳ Кулдаун цикла: " + hrs + "ч " + mins + "м";
         } else {
-            fullTip += "\nЛимит: 1 раз в 2 дня (144 мин.)";
+            fullTip += "\nЛимит: 1 раз в день (72 мин.)";
         }
 
         FlowLayout leaveBtn = createIconButton("✕", 14, 14, 1, 0xFF2A1C1E, 0xFF3D2226, 0xFF8A3030, () -> openLeaveProfessionModal(prof));
@@ -1743,7 +1743,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         FlowLayout limitRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.content());
         limitRow.child(Components.label(Component.literal("Лимит цикла: ").withStyle(ChatFormatting.DARK_GRAY)));
-        limitRow.child(Components.label(Component.literal("1 смена в 2 дня (144 мин.)").withStyle(ChatFormatting.GRAY)));
+        limitRow.child(Components.label(Component.literal("1 смена в день (72 мин.)").withStyle(ChatFormatting.GRAY)));
         modal.child(limitRow);
 
         if (onCooldown && pd != null) {

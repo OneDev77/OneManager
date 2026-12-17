@@ -361,13 +361,17 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
         rootComponent.child(panel);
     }
 
+    private static FlowLayout hSpacer() {
+        return Containers.horizontalFlow(Sizing.expand(), Sizing.fixed(1));
+    }
+
     private void buildFactionSelectorSection(FlowLayout form, int fieldW) {
-        FlowLayout headerRow = Containers.horizontalFlow(Sizing.fixed(fieldW), Sizing.content());
+        FlowLayout headerRow = Containers.horizontalFlow(Sizing.fixed(fieldW), Sizing.fixed(20));
         headerRow.verticalAlignment(VerticalAlignment.CENTER);
         headerRow.margins(Insets.of(4, 4, 0, 0));
 
         headerRow.child(Components.label(Component.literal("Выбор фракции (обязательно):").withStyle(ChatFormatting.WHITE)));
-        headerRow.child(Components.spacer());
+        headerRow.child(hSpacer());
 
         FlowLayout createBtn = createFlatButton(
                 Component.literal("+ Создать новую фракцию").withStyle(ChatFormatting.GREEN),
@@ -383,7 +387,7 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
         form.child(headerRow);
 
         if (createNewFaction && !newFactionName.trim().isEmpty()) {
-            FlowLayout draftCard = Containers.horizontalFlow(Sizing.fixed(fieldW), Sizing.content());
+            FlowLayout draftCard = Containers.horizontalFlow(Sizing.fixed(fieldW), Sizing.fixed(28));
             draftCard.surface(Surface.flat(0xFF15291E).and(Surface.outline(0xFF3FB950)));
             draftCard.padding(Insets.of(6));
             draftCard.margins(Insets.bottom(4));
@@ -395,7 +399,7 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
             );
             draftLbl.maxWidth(fieldW - 95);
             draftCard.child(draftLbl);
-            draftCard.child(Components.spacer());
+            draftCard.child(hSpacer());
             draftCard.child(createFlatButton(
                     Component.literal("Изменить").withStyle(ChatFormatting.WHITE),
                     68, 16,
@@ -445,7 +449,7 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
                 );
                 nameLbl.maxWidth(fieldW - 155);
                 row.child(nameLbl);
-                row.child(Components.spacer());
+                row.child(hSpacer());
 
                 int members = FactionManager.getPlayerMemberCount(wd, f.getId());
                 String statusText;

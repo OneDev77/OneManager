@@ -69,7 +69,7 @@ public record LeaveProfessionPacket(int professionId) implements CustomPacketPay
                     long remainingMs = pd.getLongCycleRemainingMs();
                     long hrs = remainingMs / 3600000L;
                     long mins = (remainingMs % 3600000L) / 60000L;
-                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали основную профессию в этом цикле (раз в 2 дня)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали основную профессию в этом цикле (раз в день)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
                     return;
                 }
                 double balance = EconomyManager.getBalance(player);
@@ -89,7 +89,7 @@ public record LeaveProfessionPacket(int professionId) implements CustomPacketPay
                     long remainingMs = pd.getLongCycleRemainingMs();
                     long hrs = remainingMs / 3600000L;
                     long mins = (remainingMs % 3600000L) / 60000L;
-                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали дополнительную профессию в этом цикле (раз в 2 дня)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("❌ Вы уже покидали дополнительную профессию в этом цикле (раз в день)! Сброс через: " + hrs + "ч " + mins + "м.").withStyle(ChatFormatting.RED));
                     return;
                 }
                 double balance = EconomyManager.getBalance(player);

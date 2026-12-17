@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.onemanager.OneManager;
 import com.onemanager.client.gui.UiSoundHelper;
 import com.onemanager.client.gui.faction.FactionColorTheme;
+import com.onemanager.client.gui.faction.InfluenceBoardPanelBuilder;
 import io.wispforest.owo.ui.base.BaseComponent;
 import io.wispforest.owo.ui.core.CursorStyle;
 import io.wispforest.owo.ui.core.OwoUIDrawContext;
@@ -30,14 +31,11 @@ import java.util.function.Consumer;
 
 /**
  * Renders the circular influence donut chart with faction-colored arcs, neutral gray arc,
- * pixelated all-villagers center icon + total resident count, hover tooltips (no numbers on segments),
+ * pixelated villager icon + total resident count, hover tooltips (no numbers on segments),
  * click-to-inspect on faction arcs, and Pass-3 exploded pie-slice spotlight rendering.
  */
 public class InfluenceDonutChartComponent extends BaseComponent {
     private static final List<ClientTooltipComponent> EMPTY_TOOLTIP = Collections.emptyList();
-    public static final ResourceLocation TEXTURE_ALL_VILLAGERS = ResourceLocation.fromNamespaceAndPath(
-            OneManager.MOD_ID, "textures/gui/factions/all_villagers.png"
-    );
 
     public record Segment(
             UUID factionId,
@@ -198,26 +196,24 @@ public class InfluenceDonutChartComponent extends BaseComponent {
             }
         }
 
-        // Draw pixelated all_villagers icon (reduced by 50%) + total resident count inside the donut core
-        float iconScale = innerRadius >= 52.0f ? 1.5f : 1.0f;
-        int iconW = Math.round(24 * iconScale);
-        int iconH = Math.round(12 * iconScale);
+        // Draw villager icon (same icon as recruited count on faction cards) + total resident count inside donut core
+        int iconSize = innerRadius >= 52.0f ? 22 : 16;
         float numScale = 1.4f;
-        int blockH = iconH + 5 + Math.round(9 * numScale);
-        int iconX = Math.round(cx - iconW / 2.0f);
+        int blockH = iconSize + 5 + Math.round(9 * numScale);
+        int iconX = Math.round(cx - iconSize / 2.0f);
         int iconY = Math.round(cy - blockH / 2.0f);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        context.blit(TEXTURE_ALL_VILLAGERS, iconX, iconY, iconW, iconH, 0, 0, 24, 12, 24, 12);
+        context.blit(InfluenceBoardPanelBuilder.TEXTURE_VILLAGER_ICON, iconX, iconY, iconSize, iconSize, 0, 0, 16, 16, 16, 16);
 
         Font font = Minecraft.getInstance().font;
         if (font != null) {
             String countStr = String.valueOf(totalNpcCount);
             int textW = font.width(countStr);
             float drawX = cx - (textW * numScale) / 2.0f;
-            float drawY = iconY + iconH + 5.0f;
+            float drawY = iconY + iconSize + 5.0f;
 
             context.pose().pushPose();
             context.pose().translate(drawX, drawY, 0.0f);

@@ -195,7 +195,7 @@ public class FactionDataTest {
         FactionData fd = new FactionData(UUID.randomUUID(), "Тест", "", "", "", 0x336699);
         fd.setFoundedDay(12);
 
-        // Old entry outside 2h 24m (172,800 ticks) window
+        // Old entry outside 1-day (72 min = 86,400 ticks) window
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 999, "Старый доход", "День 1", 1_000L));
         // Fresh entries inside window at tick 200,000
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 300, "Доход с жителей", "День 2", 180_000L));
@@ -214,7 +214,7 @@ public class FactionDataTest {
         fd.refreshPublicHistorySnapshot(200_000L);
         assertEquals(3, fd.getPublicHistorySnapshot().size());
 
-        // New live entry after snapshot does NOT appear in public snapshot until next 2h 24m refresh
+        // New live entry after snapshot does NOT appear in public snapshot until next 72m daily refresh
         fd.addHistoryEntry(new FactionHistoryEntry(FactionHistoryEntry.Type.MONEY_INCOME, 150, "Свежий доход", "День 2", 205_000L));
         assertEquals(4, fd.getRecentLiveHistory(205_000L).size());
         assertEquals(3, fd.getPublicHistorySnapshot().size());
@@ -449,7 +449,7 @@ public class FactionDataTest {
         assertEquals(2, pd.getMainProfessionSlots());
         assertEquals(3, pd.getSecondaryProfessionSlots());
 
-        // 4. Mod loaded override toggle
+        // 4. Mod loaded override toggle and null-safe bridge helpers
         try {
             OneManagerNpcBridge.setTestOneTradeLoadedOverride(Boolean.FALSE);
             assertFalse(OneManagerNpcBridge.isOneTradeLoaded());
@@ -458,5 +458,26 @@ public class FactionDataTest {
         } finally {
             OneManagerNpcBridge.setTestOneTradeLoadedOverride(null);
         }
+
+        assertEquals(0, OneManagerNpcBridge.getLiveVillagerCount(null));
+        assertEquals(1, OneManagerNpcBridge.getCurrentTotalDays(null));
+        assertNull(OneManagerNpcBridge.getVillager(null, UUID.randomUUID()));
+        assertNull(OneManagerNpcBridge.getVillagerFaction(null, UUID.randomUUID()));
+        assertEquals(new OneManagerNpcBridge.PlayerFunds(0, 0L), OneManagerNpcBridge.getPlayerFunds(null));
+        assertFalse(OneManagerNpcBridge.tryChargeSpr(null, 200L, ""));
+
+        // 5. Villager kill reputation 10-minute cooldown math and NBT persistence
+        assertEquals(12_000L, OneManagerNpcBridge.VILLAGER_KILL_REP_COOLDOWN_TICKS);
+        CharacterWorldData cooldownData = new CharacterWorldData();
+        assertEquals(0L, cooldownData.getRemainingVillagerKillRepCooldownTicks(5_000L));
+        cooldownData.startVillagerKillRepCooldown(5_000L, OneManagerNpcBridge.VILLAGER_KILL_REP_COOLDOWN_TICKS);
+        assertEquals(12_000L, cooldownData.getRemainingVillagerKillRepCooldownTicks(5_000L));
+        assertEquals(6_000L, cooldownData.getRemainingVillagerKillRepCooldownTicks(11_000L));
+        assertEquals(0L, cooldownData.getRemainingVillagerKillRepCooldownTicks(17_000L));
+
+        CharacterWorldData reloadedCooldown = CharacterWorldData.load(cooldownData.save(new CompoundTag()));
+        assertEquals(6_000L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(11_000L));
+        reloadedCooldown.clearVillagerKillRepCooldown();
+        assertEquals(0L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(11_000L));
     }
 }
