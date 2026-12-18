@@ -132,8 +132,8 @@ configurations {
 dependencies {
     implementation files('oneshop/oneshop-1.0.2.jar')
     localRuntime files('oneshop/oneshop-1.0.2.jar')
-    implementation files('mods/owo-lib-neoforge-0.12.15.1-beta.6+1.21.jar')
-    localRuntime files('mods/owo-lib-neoforge-0.12.15.1-beta.6+1.21.jar')
+    implementation files('mods/owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar')
+    localRuntime files('mods/owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar')
     implementation files('mods/architectury-13.0.11-neoforge.jar')
     localRuntime files('mods/architectury-13.0.11-neoforge.jar')
     implementation files('mods/ftb-library-neoforge-2101.1.39.jar')
@@ -147,6 +147,12 @@ dependencies {
     localRuntime files('mods/jei-1.21.1-neoforge-19.76.1.481.jar')
     localRuntime files('mods/mezz_config-1.21.1-neoforge-0.7.1-standalone.jar')
     localRuntime files('mods/Antique Atlas-1.21.1-8.0.1-NeoForge.jar')
+    localRuntime files('mods/onetrade-1.0.0.jar')
+    localRuntime files('mods/curios-neoforge-9.6.1+1.21.1.jar')
+    localRuntime files('mods/Iceberg-1.21.1-neoforge-1.3.3.jar')
+    localRuntime files('mods/Prism-1.21.1-neoforge-1.0.11.jar')
+    localRuntime files('mods/LegendaryTooltips-1.21.1-neoforge-1.5.5.jar')
+    localRuntime files('mods/onegear-1.0.0.jar')
     localRuntime 'maven.modrinth:EkkPwdCY:apj1lnco'
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
