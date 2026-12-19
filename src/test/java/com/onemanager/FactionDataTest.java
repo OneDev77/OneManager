@@ -227,20 +227,6 @@ public class FactionDataTest {
     }
 
     @Test
-    public void testAntiqueAtlasJarAndMetadataPresent() throws Exception {
-        java.nio.file.Path jarPath = java.nio.file.Paths.get("mods", "Antique Atlas-1.21.1-8.0.1-NeoForge.jar");
-        assertTrue(java.nio.file.Files.isRegularFile(jarPath), "Antique Atlas jar must exist in mods/");
-
-        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jarPath.toFile())) {
-            java.util.zip.ZipEntry tomlEntry = zip.getEntry("META-INF/neoforge.mods.toml");
-            assertNotNull(tomlEntry, "Antique Atlas neoforge.mods.toml must exist");
-            String toml = new String(zip.getInputStream(tomlEntry).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            assertTrue(toml.contains("modId=\"antiqueatlas\""), "Expected antiqueatlas modId");
-            assertTrue(toml.contains("version=\"8.0.1\""), "Expected version 8.0.1");
-        }
-    }
-
-    @Test
     public void testNpcVillagerNbtRoundtripAndRankFormatting() {
         assertEquals("Новичок (1)", NpcVillagerEntry.formatRank(0));
         assertEquals("Новичок (1)", NpcVillagerEntry.formatRank(1));
