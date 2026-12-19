@@ -6,7 +6,6 @@ import com.onemanager.client.gui.components.FactionLogoComponent;
 import com.onemanager.client.gui.components.InfluenceDonutChartComponent;
 import com.onemanager.client.gui.components.ScaledLabelComponent;
 import com.onemanager.client.gui.components.SpotlightHoverEffect;
-import com.onemanager.client.gui.components.TextureIconComponent;
 import com.onemanager.client.gui.components.VillagerHeadCellComponent;
 import com.onemanager.data.CharacterWorldData;
 import com.onemanager.faction.FactionData;
@@ -265,7 +264,6 @@ public final class InfluenceBoardPanelBuilder {
     ) {
         FactionColorTheme theme = FactionColorTheme.fromRgb(faction.getColorRgb());
         int pct = FactionManager.getInfluencePercent(worldData, faction);
-        int npcCount = faction.getRecruitedNpcCount();
 
         FactionSpotlightGroup group = new FactionSpotlightGroup(faction.getId(), onInspectFaction);
         group.horizontalAlignment(HorizontalAlignment.CENTER);
@@ -286,7 +284,7 @@ public final class InfluenceBoardPanelBuilder {
         nameLbl.sizing(Sizing.fixed(160), Sizing.fixed(12));
         group.child(nameLbl);
 
-        // 3. Bottom stats row: [% box] + [villager_icon + count]
+        // 3. Bottom stats row: [% box only]
         FlowLayout statsRow = Containers.horizontalFlow(Sizing.content(), Sizing.content());
         statsRow.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
         statsRow.gap(6);
@@ -299,15 +297,6 @@ public final class InfluenceBoardPanelBuilder {
         int pctTextCol = dominant ? theme.dominantGlowArgb() : 0xFFFFFFFF;
         pctBox.child(Components.label(Component.literal(pct + "%").withColor(pctTextCol)));
         statsRow.child(pctBox);
-
-        FlowLayout npcBox = Containers.horizontalFlow(Sizing.content(), Sizing.fixed(20));
-        npcBox.surface(Surface.flat(0xFF181B23).and(Surface.outline(0xFF3E4554)));
-        npcBox.padding(Insets.horizontal(6));
-        npcBox.verticalAlignment(VerticalAlignment.CENTER);
-        npcBox.gap(4);
-        npcBox.child(new TextureIconComponent(TEXTURE_VILLAGER_ICON, 0, 0, 16, 16, 16, 16, 14, 14));
-        npcBox.child(Components.label(Component.literal(String.valueOf(npcCount)).withStyle(ChatFormatting.WHITE)));
-        statsRow.child(npcBox);
 
         group.child(statsRow);
         return group;
@@ -687,7 +676,6 @@ public final class InfluenceBoardPanelBuilder {
     ) {
         FactionColorTheme theme = FactionColorTheme.fromRgb(faction.getColorRgb());
         int pct = FactionManager.getInfluencePercent(worldData, faction);
-        int npcCount = faction.getRecruitedNpcCount();
 
         FlowLayout row = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(28));
         row.surface(Surface.flat(0xFF14171E).and(Surface.outline(0xFF262B36)));
@@ -701,8 +689,6 @@ public final class InfluenceBoardPanelBuilder {
         nameLbl.maxWidth(220);
         row.child(nameLbl);
         row.child(Components.spacer());
-        row.child(new TextureIconComponent(TEXTURE_VILLAGER_ICON, 0, 0, 16, 16, 16, 16, 12, 12));
-        row.child(Components.label(Component.literal(String.valueOf(npcCount)).withStyle(ChatFormatting.GRAY)));
         int pctCol = dominant ? theme.dominantGlowArgb() : 0xFFFFFFFF;
         row.child(Components.label(Component.literal(pct + "%").withColor(pctCol)));
 

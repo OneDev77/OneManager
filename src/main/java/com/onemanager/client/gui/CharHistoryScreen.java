@@ -9,8 +9,10 @@ import com.onemanager.client.gui.components.PlayerAvatarComponent;
 import com.onemanager.client.gui.components.ProfessionProgressBarComponent;
 import com.onemanager.client.gui.components.ScaledLabelComponent;
 import com.onemanager.client.gui.components.SlotLampComponent;
+import com.onemanager.client.gui.components.SpotlightHoverEffect;
 import com.onemanager.client.gui.components.TextureIconComponent;
 import com.onemanager.client.gui.components.TreasuryGraphComponent;
+import com.onemanager.client.gui.components.VillagerHeadCellComponent;
 import com.onemanager.data.ActiveCharacter;
 import com.onemanager.data.CharacterWorldData;
 import com.onemanager.data.DeadCharacter;
@@ -22,6 +24,7 @@ import com.onemanager.data.TreasuryLogEntry;
 import com.onemanager.item.ModItems;
 import com.onemanager.client.gui.law.LawEditScreen;
 import com.onemanager.client.gui.note.NoteViewScreen;
+import com.onemanager.client.gui.faction.FactionColorTheme;
 import com.onemanager.client.gui.faction.FactionEditDraft;
 import com.onemanager.client.gui.faction.FactionImagePicker;
 import com.onemanager.client.gui.faction.FactionLogoCache;
@@ -31,6 +34,7 @@ import com.onemanager.client.gui.state.KnyazPanelBuilder;
 import com.onemanager.client.gui.state.ReputationPanelBuilder;
 import com.onemanager.client.gui.state.StateInfoPanelBuilder;
 import com.onemanager.faction.FactionData;
+import com.onemanager.faction.NpcVillagerEntry;
 import com.onemanager.network.BuyTreasuryChestC2SPacket;
 import com.onemanager.network.ClaimLetterPacket;
 import com.onemanager.network.RepealLawPacket;
@@ -38,6 +42,7 @@ import com.onemanager.network.DepositTreasuryPacket;
 import com.oneshop.client.ClientBankCache;
 import com.oneshop.item.SprotaItem;
 import com.onemanager.network.DepositWithdrawStateBrandPacket;
+import com.onemanager.network.ExchangeVillagerDeedC2SPacket;
 import com.onemanager.network.ExpandWorldBorderPacket;
 import com.onemanager.network.LeaveProfessionPacket;
 import com.onemanager.network.NetworkHandler;
@@ -73,10 +78,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -164,6 +171,17 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     private CharacterWorldData worldData;
     private Tab currentTab = Tab.POPULATION;
 
+    public enum PopulationSubCategory {
+        CHARACTERS("Персонажи"),
+        VILLAGERS("Жители");
+
+        private final String title;
+        PopulationSubCategory(String title) {
+            this.title = title;
+        }
+        public String getTitle() { return title; }
+    }
+
     public enum ProfessionSubCategory {
         MY_PROFESSIONS("Ваши профессии"),
         CATALOG("Каталог профессий");
@@ -232,6 +250,20 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     private int clientDay = 1;
     private LabelComponent taxTimerLabel = null;
     private LabelComponent cycleTimerLabel = null;
+
+    private PopulationSubCategory currentPopulationSubCategory = PopulationSubCategory.CHARACTERS;
+    private FlowLayout settlementStatusRow = null;
+    private FlowLayout settlementCheckBox = null;
+    private LabelComponent settlementCheckGlyph = null;
+    private LabelComponent settlementNameLabel = null;
+    private LabelComponent settlementTimerLabel = null;
+    private FlowLayout terrorStatusRow = null;
+    private FlowLayout terrorCheckBox = null;
+    private LabelComponent terrorCheckGlyph = null;
+    private LabelComponent terrorNameLabel = null;
+    private LabelComponent terrorTimerLabel = null;
+    private Boolean lastSettlementCooldownActive = null;
+    private Boolean lastTerrorCooldownActive = null;
 
     public static final java.util.Set<UUID> SEEN_LETTER_IDS = new java.util.HashSet<>();
 
@@ -443,6 +475,19 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
     @Override
     protected void build(StackLayout rootComponent) {
+        this.settlementStatusRow = null;
+        this.settlementCheckBox = null;
+        this.settlementCheckGlyph = null;
+        this.settlementNameLabel = null;
+        this.settlementTimerLabel = null;
+        this.terrorStatusRow = null;
+        this.terrorCheckBox = null;
+        this.terrorCheckGlyph = null;
+        this.terrorNameLabel = null;
+        this.terrorTimerLabel = null;
+        this.lastSettlementCooldownActive = null;
+        this.lastTerrorCooldownActive = null;
+
         rootComponent.surface(Surface.VANILLA_TRANSLUCENT);
 
         FlowLayout baseWrapper = Containers.verticalFlow(Sizing.fill(100), Sizing.fill(100));
@@ -760,6 +805,41 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
     // TAB 1: POPULATION (НАСЕЛЕНИЕ)
     // =========================================================================
     private void buildPopulationTab(FlowLayout parent) {
+        FlowLayout topNav = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(26));
+        topNav.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        topNav.gap(8);
+        topNav.margins(Insets.bottom(4));
+
+        boolean isCharacters = this.currentPopulationSubCategory == PopulationSubCategory.CHARACTERS;
+        topNav.child(createProfessionSubTabButton(
+                PopulationSubCategory.CHARACTERS.getTitle(),
+                isCharacters,
+                () -> {
+                    this.currentPopulationSubCategory = PopulationSubCategory.CHARACTERS;
+                    rebuildUI();
+                }
+        ));
+        topNav.child(createProfessionSubTabButton(
+                PopulationSubCategory.VILLAGERS.getTitle(),
+                !isCharacters,
+                () -> {
+                    this.currentPopulationSubCategory = PopulationSubCategory.VILLAGERS;
+                    rebuildUI();
+                }
+        ));
+        parent.child(topNav);
+        parent.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF1E222A)).margins(Insets.bottom(4)));
+
+        FlowLayout body = Containers.verticalFlow(Sizing.fill(100), Sizing.expand());
+        if (isCharacters) {
+            buildPopulationCharactersView(body);
+        } else {
+            buildPopulationVillagersView(body);
+        }
+        parent.child(body);
+    }
+
+    private void buildPopulationCharactersView(FlowLayout parent) {
         FlowLayout columns = Containers.horizontalFlow(Sizing.fill(100), Sizing.fill(100));
         columns.gap(6);
 
@@ -1048,6 +1128,427 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
         columns.child(rightScroll);
 
         parent.child(columns);
+    }
+
+    private static ItemStack resolveStateVillagerDeedStack() {
+        Item item = BuiltInRegistries.ITEM.get(ExchangeVillagerDeedC2SPacket.STATE_VILLAGER_DEED_ID);
+        if (item != Items.AIR) {
+            return new ItemStack(item);
+        }
+        return new ItemStack(Items.PAPER);
+    }
+
+    private int countInventoryPaper() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return 0;
+        int count = 0;
+        for (ItemStack stack : mc.player.getInventory().items) {
+            if (stack.is(Items.PAPER)) count += stack.getCount();
+        }
+        for (ItemStack stack : mc.player.getInventory().offhand) {
+            if (stack.is(Items.PAPER)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private void buildPopulationVillagersView(FlowLayout parent) {
+        FlowLayout columns = Containers.horizontalFlow(Sizing.fill(100), Sizing.fill(100));
+        columns.gap(6);
+
+        int activePlayersCount = 0;
+        List<NpcVillagerEntry> villagers = new ArrayList<>();
+        if (worldData != null) {
+            for (PlayerCharacterData pd : worldData.getAllPlayerData().values()) {
+                if (pd.hasActiveCharacter()) {
+                    activePlayersCount++;
+                }
+            }
+            villagers.addAll(worldData.getNpcVillagers());
+        }
+
+        // Sort villagers: recruited first (grouped by faction name), neutral last, then by name
+        villagers.sort((a, b) -> {
+            FactionData fa = (worldData != null && a.getFactionId() != null) ? worldData.getFactionById(a.getFactionId()) : null;
+            FactionData fb = (worldData != null && b.getFactionId() != null) ? worldData.getFactionById(b.getFactionId()) : null;
+            if (fa != null && fb == null) return -1;
+            if (fa == null && fb != null) return 1;
+            if (fa != null && fb != null) {
+                int cmpF = fa.getName().compareToIgnoreCase(fb.getName());
+                if (cmpF != 0) return cmpF;
+            }
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+
+        // --- LEFT COLUMN: All Villagers (58% width) ---
+        FlowLayout leftFlow = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        leftFlow.padding(Insets.of(0, 16, 0, 6));
+        leftFlow.gap(5);
+
+        leftFlow.child(Components.label(Component.literal("▪ Жители государства [" + villagers.size() + "]").withStyle(ChatFormatting.WHITE)));
+        leftFlow.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF262C36)).margins(Insets.bottom(2)));
+
+        if (!OneManagerNpcBridge.isOneTradeLoaded()) {
+            LabelComponent warnLbl = Components.label(
+                    Component.literal("Для заселения жителей требуется мод OneTrade.").withStyle(ChatFormatting.GRAY)
+            );
+            warnLbl.maxWidth(260);
+            leftFlow.child(warnLbl);
+        }
+
+        if (villagers.isEmpty()) {
+            leftFlow.child(Components.label(Component.literal("Нет заселённых жителей").withStyle(ChatFormatting.DARK_GRAY)));
+        } else {
+            for (NpcVillagerEntry v : villagers) {
+                FactionData faction = (worldData != null && v.getFactionId() != null) ? worldData.getFactionById(v.getFactionId()) : null;
+                boolean hasFaction = faction != null;
+                FactionColorTheme theme = hasFaction ? FactionColorTheme.fromRgb(faction.getColorRgb()) : null;
+
+                int cardBg = hasFaction ? theme.cardBgArgb() : 0xFF181B22;
+                int cardBorder = hasFaction ? theme.accentArgb() : 0xFF3A4252;
+                int hoverBg = hasFaction ? theme.cardHoverArgb() : 0xFF222630;
+                int hoverBorder = hasFaction ? theme.dominantGlowArgb() : 0xFF566278;
+                int frameRgb = hasFaction ? (faction.getColorRgb() & 0xFFFFFF) : SpotlightHoverEffect.DEFAULT_NEUTRAL_TINT_RGB;
+                int accentTextColor = hasFaction ? theme.dominantGlowArgb() : 0xFF9AA2B2;
+
+                FlowLayout card = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(42));
+                card.surface(Surface.flat(cardBg).and(Surface.outline(cardBorder)));
+                card.padding(Insets.of(4));
+                card.verticalAlignment(VerticalAlignment.CENTER);
+                card.cursorStyle(CursorStyle.HAND);
+                card.tooltip(Component.literal("Нажмите, чтобы открыть досье жителя").withStyle(ChatFormatting.GRAY));
+
+                card.mouseEnter().subscribe(() -> card.surface(Surface.flat(hoverBg).and(Surface.outline(hoverBorder))));
+                card.mouseLeave().subscribe(() -> card.surface(Surface.flat(cardBg).and(Surface.outline(cardBorder))));
+                card.mouseDown().subscribe((mouseX, mouseY, button) -> {
+                    if (button == 0) {
+                        UiSoundHelper.playButtonClick();
+                        InfluenceBoardPanelBuilder.openVillagerDossierModal(
+                                worldData,
+                                v,
+                                faction,
+                                modal -> {
+                                    OverlayContainer<FlowLayout> ov = createOverlay(modal);
+                                    this.uiAdapter.rootComponent.child(ov);
+                                    return ov;
+                                },
+                                fId -> {
+                                    this.currentTab = Tab.FACTIONS;
+                                    this.currentFactionSubCategory = FactionSubCategory.MY_FACTION;
+                                    this.inspectedFactionId = fId;
+                                    this.currentFactionOverviewSubTab = MyFactionPanelBuilder.OverviewSubTab.OVERVIEW;
+                                    rebuildUI();
+                                }
+                        );
+                        return true;
+                    }
+                    return false;
+                });
+
+                card.child(new VillagerHeadCellComponent(v, frameRgb, 32, null));
+
+                FlowLayout info = Containers.verticalFlow(Sizing.expand(), Sizing.content());
+                info.margins(Insets.left(6));
+                info.gap(1);
+
+                Component nameLine = Component.literal(v.getName()).withStyle(ChatFormatting.WHITE)
+                        .append(Component.literal(" [" + v.getProfession() + "]").withColor(accentTextColor));
+                LabelComponent nameLbl = Components.label(nameLine);
+                nameLbl.maxWidth(210);
+                info.child(nameLbl);
+
+                Component factionComp = hasFaction
+                        ? Component.literal(faction.getName()).withColor(theme.dominantGlowArgb())
+                        : Component.literal("Нейтральный").withStyle(ChatFormatting.DARK_GRAY);
+                LabelComponent factionLbl = Components.label(factionComp);
+                factionLbl.maxWidth(210);
+                info.child(factionLbl);
+
+                card.child(info);
+                card.child(Components.label(Component.literal(v.formatRank()).withStyle(ChatFormatting.GRAY)).margins(Insets.right(6)));
+
+                leftFlow.child(card);
+            }
+        }
+
+        ScrollContainer<FlowLayout> leftScroll = Containers.verticalScroll(Sizing.fill(58), Sizing.fill(100), leftFlow);
+        leftScroll.scrollbar(DARK_SCROLLBAR);
+        leftScroll.scrollbarThiccness(4);
+        columns.child(leftScroll);
+
+        // --- RIGHT COLUMN: Info Panel (in place of Неупокоенные) ---
+        FlowLayout rightFlow = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        rightFlow.padding(Insets.of(0, 10, 4, 8));
+        rightFlow.gap(8);
+
+        // 1. Total Population Card
+        int totalPop = activePlayersCount + villagers.size();
+        FlowLayout popCard = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        popCard.surface(Surface.flat(0xFF151820).and(Surface.outline(0xFF2A303D)));
+        popCard.padding(Insets.of(10));
+        popCard.horizontalAlignment(HorizontalAlignment.CENTER);
+        popCard.gap(5);
+
+        popCard.child(Components.label(Component.literal("ОБЩЕЕ НАСЕЛЕНИЕ").withStyle(ChatFormatting.GRAY)));
+
+        FlowLayout heroRow = Containers.horizontalFlow(Sizing.content(), Sizing.fixed(36));
+        heroRow.verticalAlignment(VerticalAlignment.CENTER);
+        heroRow.gap(8);
+        heroRow.child(new TextureIconComponent(InfluenceBoardPanelBuilder.TEXTURE_VILLAGER_ICON, 0, 0, 16, 16, 16, 16, 32, 32));
+        String totalStr = String.valueOf(totalPop);
+        ScaledLabelComponent totalNum = new ScaledLabelComponent(
+                Component.literal(totalStr), 2.0f, 0xFFFFFFFF, false
+        );
+        int totalW = Math.max(20, Math.round(Minecraft.getInstance().font.width(totalStr) * 2.0f) + 2);
+        totalNum.sizing(Sizing.fixed(totalW), Sizing.fixed(18));
+        heroRow.child(totalNum);
+        popCard.child(heroRow);
+
+        LabelComponent breakdownLbl = Components.label(
+                Component.literal("Персонажи / Жители: " + activePlayersCount + " / " + villagers.size())
+                        .withStyle(ChatFormatting.GRAY)
+        );
+        breakdownLbl.maxWidth(210);
+        popCard.child(breakdownLbl);
+        rightFlow.child(popCard);
+
+        // 2. Large "Принять нового жителя" Button
+        FlowLayout adoptBtn = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(36));
+        adoptBtn.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        adoptBtn.surface(Surface.flat(0xFF16281D).and(Surface.outline(0xFF3FB950)));
+        adoptBtn.padding(Insets.horizontal(8));
+        adoptBtn.gap(8);
+        adoptBtn.cursorStyle(CursorStyle.HAND);
+        adoptBtn.tooltip(Component.literal("Обменять 3 Бумага → 1 Бумаги для заселения").withStyle(ChatFormatting.GRAY));
+
+        ItemComponent deedIcon = Components.item(resolveStateVillagerDeedStack());
+        deedIcon.sizing(Sizing.fixed(20), Sizing.fixed(20));
+        adoptBtn.child(deedIcon);
+        adoptBtn.child(Components.label(Component.literal("Принять нового жителя").withStyle(ChatFormatting.WHITE)));
+
+        adoptBtn.mouseEnter().subscribe(() -> adoptBtn.surface(Surface.flat(0xFF1E3829).and(Surface.outline(0xFF56D364))));
+        adoptBtn.mouseLeave().subscribe(() -> adoptBtn.surface(Surface.flat(0xFF16281D).and(Surface.outline(0xFF3FB950))));
+        adoptBtn.mouseDown().subscribe((mx, my, button) -> {
+            if (button == 0) {
+                UiSoundHelper.playButtonClick();
+                openAdoptVillagerModal();
+                return true;
+            }
+            return false;
+        });
+        rightFlow.child(adoptBtn);
+
+        // 3. Status Checkboxes: "Заселение" and "Террор" (24 min cooldowns)
+        FlowLayout statusCard = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        statusCard.surface(Surface.flat(0xFF151820).and(Surface.outline(0xFF2A303D)));
+        statusCard.padding(Insets.of(8));
+        statusCard.gap(6);
+
+        statusCard.child(Components.label(Component.literal("СТАТУС ПОСЕЛЕНИЯ").withStyle(ChatFormatting.GRAY)));
+        statusCard.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF262C36)));
+
+        // Settlement row ("Заселение")
+        settlementStatusRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(26));
+        settlementStatusRow.verticalAlignment(VerticalAlignment.CENTER);
+        settlementStatusRow.padding(Insets.horizontal(6));
+        settlementStatusRow.gap(6);
+        settlementStatusRow.tooltip(Component.literal("Перезарядка заселения нового жителя (24 мин.).").withStyle(ChatFormatting.GRAY));
+
+        settlementCheckBox = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
+        settlementCheckBox.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        settlementCheckGlyph = Components.label(Component.literal("✔"));
+        settlementCheckBox.child(settlementCheckGlyph);
+        settlementStatusRow.child(settlementCheckBox);
+
+        settlementNameLabel = Components.label(Component.literal("Заселение"));
+        settlementStatusRow.child(settlementNameLabel);
+        settlementStatusRow.child(Containers.horizontalFlow(Sizing.expand(), Sizing.fixed(1)));
+        settlementTimerLabel = Components.label(Component.literal("Готово"));
+        settlementStatusRow.child(settlementTimerLabel);
+        statusCard.child(settlementStatusRow);
+
+        // Terror row ("Террор")
+        terrorStatusRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(26));
+        terrorStatusRow.verticalAlignment(VerticalAlignment.CENTER);
+        terrorStatusRow.padding(Insets.horizontal(6));
+        terrorStatusRow.gap(6);
+        terrorStatusRow.tooltip(Component.literal("Активен после убийства жителя государства (кд 24 мин.).").withStyle(ChatFormatting.GRAY));
+
+        terrorCheckBox = Containers.horizontalFlow(Sizing.fixed(14), Sizing.fixed(14));
+        terrorCheckBox.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        terrorCheckGlyph = Components.label(Component.literal("✔"));
+        terrorCheckBox.child(terrorCheckGlyph);
+        terrorStatusRow.child(terrorCheckBox);
+
+        terrorNameLabel = Components.label(Component.literal("Террор"));
+        terrorStatusRow.child(terrorNameLabel);
+        terrorStatusRow.child(Containers.horizontalFlow(Sizing.expand(), Sizing.fixed(1)));
+        terrorTimerLabel = Components.label(Component.literal("Спокойно"));
+        terrorStatusRow.child(terrorTimerLabel);
+        statusCard.child(terrorStatusRow);
+
+        rightFlow.child(statusCard);
+
+        refreshVillagerStatusCheckboxes(true);
+
+        ScrollContainer<FlowLayout> rightScroll = Containers.verticalScroll(Sizing.expand(), Sizing.fill(100), rightFlow);
+        rightScroll.scrollbar(DARK_SCROLLBAR);
+        rightScroll.scrollbarThiccness(4);
+        columns.child(rightScroll);
+
+        parent.child(columns);
+    }
+
+    private void refreshVillagerStatusCheckboxes(boolean force) {
+        if (settlementStatusRow == null || terrorStatusRow == null || worldData == null) {
+            return;
+        }
+        long now = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
+
+        long settleRem = worldData.getRemainingSettlementCooldownTicks(now);
+        boolean settleActive = settleRem > 0L;
+        if (force || lastSettlementCooldownActive == null || lastSettlementCooldownActive != settleActive) {
+            lastSettlementCooldownActive = settleActive;
+            if (settleActive) {
+                settlementStatusRow.surface(Surface.flat(0xFF211417).and(Surface.outline(0xFF5E262E)));
+                settlementCheckBox.surface(Surface.flat(0xFF3A181D).and(Surface.outline(0xFFF87171)));
+                settlementCheckGlyph.text(Component.literal("✕").withColor(0xFFF87171));
+                settlementNameLabel.text(Component.literal("Заселение").withColor(0xFFFCA5A5));
+            } else {
+                settlementStatusRow.surface(Surface.flat(0xFF131F19).and(Surface.outline(0xFF28593E)));
+                settlementCheckBox.surface(Surface.flat(0xFF183324).and(Surface.outline(0xFF4ADE80)));
+                settlementCheckGlyph.text(Component.literal("✔").withColor(0xFF4ADE80));
+                settlementNameLabel.text(Component.literal("Заселение").withColor(0xFF8BE28B));
+            }
+        }
+        if (settleActive) {
+            long secs = (settleRem + 19L) / 20L;
+            settlementTimerLabel.text(Component.literal(String.format("%02d:%02d", secs / 60L, secs % 60L)).withColor(0xFFF87171));
+        } else {
+            settlementTimerLabel.text(Component.literal("Готово").withColor(0xFF4ADE80));
+        }
+
+        long terrorRem = worldData.getRemainingVillagerKillRepCooldownTicks(now);
+        boolean terrorActive = terrorRem > 0L;
+        if (force || lastTerrorCooldownActive == null || lastTerrorCooldownActive != terrorActive) {
+            lastTerrorCooldownActive = terrorActive;
+            if (terrorActive) {
+                terrorStatusRow.surface(Surface.flat(0xFF211417).and(Surface.outline(0xFF5E262E)));
+                terrorCheckBox.surface(Surface.flat(0xFF3A181D).and(Surface.outline(0xFFF87171)));
+                terrorCheckGlyph.text(Component.literal("✕").withColor(0xFFF87171));
+                terrorNameLabel.text(Component.literal("Террор").withColor(0xFFFCA5A5));
+            } else {
+                terrorStatusRow.surface(Surface.flat(0xFF131F19).and(Surface.outline(0xFF28593E)));
+                terrorCheckBox.surface(Surface.flat(0xFF183324).and(Surface.outline(0xFF4ADE80)));
+                terrorCheckGlyph.text(Component.literal("✔").withColor(0xFF4ADE80));
+                terrorNameLabel.text(Component.literal("Террор").withColor(0xFF8BE28B));
+            }
+        }
+        if (terrorActive) {
+            long secs = (terrorRem + 19L) / 20L;
+            terrorTimerLabel.text(Component.literal(String.format("%02d:%02d", secs / 60L, secs % 60L)).withColor(0xFFF87171));
+        } else {
+            terrorTimerLabel.text(Component.literal("Спокойно").withColor(0xFF4ADE80));
+        }
+    }
+
+    private void openAdoptVillagerModal() {
+        FlowLayout modal = Containers.verticalFlow(Sizing.fixed(320), Sizing.content());
+        modal.surface(Surface.flat(0xFF14171E).and(Surface.outline(0xFF3FB950)));
+        modal.padding(Insets.of(12));
+        modal.gap(8);
+        modal.zIndex(10);
+
+        OverlayContainer<FlowLayout> overlay = createOverlay(modal);
+
+        FlowLayout header = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(18));
+        header.verticalAlignment(VerticalAlignment.CENTER);
+        header.child(Components.label(Component.literal("Принять нового жителя").withStyle(ChatFormatting.WHITE)));
+        header.child(Containers.horizontalFlow(Sizing.expand(), Sizing.fixed(1)));
+        header.child(createIconButton("✕", 16, 16, 0, 0xFF22262E, 0xFF353B47, 0xFF3FB950, overlay::remove));
+        modal.child(header);
+        modal.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF2E3442)));
+
+        boolean creative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative();
+        int paperCount = countInventoryPaper();
+        boolean hasEnough = creative || paperCount >= ExchangeVillagerDeedC2SPacket.PAPER_COST;
+
+        FlowLayout exchangeRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(44));
+        exchangeRow.surface(Surface.flat(0xFF101319).and(Surface.outline(0xFF283440)));
+        exchangeRow.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        exchangeRow.padding(Insets.horizontal(8));
+        exchangeRow.gap(8);
+
+        ItemComponent paperIcon = Components.item(new ItemStack(Items.PAPER));
+        paperIcon.sizing(Sizing.fixed(18), Sizing.fixed(18));
+        exchangeRow.child(paperIcon);
+        exchangeRow.child(Components.label(
+                Component.literal("3 Бумага").withStyle(hasEnough ? ChatFormatting.GREEN : ChatFormatting.RED)
+        ));
+
+        exchangeRow.child(Components.label(Component.literal("→").withColor(0xFFE8C170)));
+
+        ItemComponent targetIcon = Components.item(resolveStateVillagerDeedStack());
+        targetIcon.sizing(Sizing.fixed(18), Sizing.fixed(18));
+        exchangeRow.child(targetIcon);
+        exchangeRow.child(Components.label(
+                Component.literal("1 Бумаги для заселения").withStyle(ChatFormatting.WHITE)
+        ));
+        modal.child(exchangeRow);
+
+        Component invLine = creative
+                ? Component.literal("Творческий режим (бумага не расходуется)").withStyle(ChatFormatting.GOLD)
+                : Component.literal("В инвентаре: " + paperCount + " шт. бумаги").withStyle(ChatFormatting.GRAY);
+        LabelComponent invLbl = Components.label(invLine);
+        invLbl.maxWidth(294);
+        modal.child(invLbl);
+
+        LabelComponent hintLbl = Components.label(
+                Component.literal("Выдаёт предмет «Житель Государства».").withStyle(ChatFormatting.DARK_GRAY)
+        );
+        hintLbl.maxWidth(294);
+        modal.child(hintLbl);
+
+        FlowLayout footer = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(22));
+        footer.horizontalAlignment(HorizontalAlignment.CENTER);
+        footer.gap(10);
+
+        FlowLayout confirmBtn = Containers.horizontalFlow(Sizing.fixed(120), Sizing.fixed(20));
+        confirmBtn.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        confirmBtn.surface(Surface.flat(0xFF142A1C).and(Surface.outline(0xFF3FB950)));
+        confirmBtn.cursorStyle(CursorStyle.HAND);
+        confirmBtn.child(Components.label(Component.literal("Подтвердить").withStyle(ChatFormatting.WHITE)));
+        confirmBtn.mouseEnter().subscribe(() -> confirmBtn.surface(Surface.flat(0xFF1E3E29).and(Surface.outline(0xFF56D364))));
+        confirmBtn.mouseLeave().subscribe(() -> confirmBtn.surface(Surface.flat(0xFF142A1C).and(Surface.outline(0xFF3FB950))));
+        confirmBtn.mouseDown().subscribe((mx, my, b) -> {
+            if (b == 0) {
+                UiSoundHelper.playButtonClick();
+                NetworkHandler.sendToServer(new ExchangeVillagerDeedC2SPacket());
+                overlay.remove();
+                return true;
+            }
+            return false;
+        });
+        footer.child(confirmBtn);
+
+        FlowLayout declineBtn = Containers.horizontalFlow(Sizing.fixed(120), Sizing.fixed(20));
+        declineBtn.alignment(HorizontalAlignment.CENTER, VerticalAlignment.CENTER);
+        declineBtn.surface(Surface.flat(0xFF2B161A).and(Surface.outline(0xFF8C333E)));
+        declineBtn.cursorStyle(CursorStyle.HAND);
+        declineBtn.child(Components.label(Component.literal("Отклонить").withStyle(ChatFormatting.WHITE)));
+        declineBtn.mouseEnter().subscribe(() -> declineBtn.surface(Surface.flat(0xFF3E1F25).and(Surface.outline(0xFFB54552))));
+        declineBtn.mouseLeave().subscribe(() -> declineBtn.surface(Surface.flat(0xFF2B161A).and(Surface.outline(0xFF8C333E))));
+        declineBtn.mouseDown().subscribe((mx, my, b) -> {
+            if (b == 0) {
+                UiSoundHelper.playButtonClick();
+                overlay.remove();
+                return true;
+            }
+            return false;
+        });
+        footer.child(declineBtn);
+
+        modal.child(footer);
+        this.uiAdapter.rootComponent.child(overlay);
     }
 
     // =========================================================================
@@ -4551,6 +5052,10 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
             int mins = totalSecs / 60;
             int secs = totalSecs % 60;
             taxTimerLabel.text(Component.literal(String.format("(до следующего снятия: %02d:%02d)", mins, secs)).withStyle(ChatFormatting.GRAY));
+        }
+
+        if (currentTab == Tab.POPULATION && currentPopulationSubCategory == PopulationSubCategory.VILLAGERS) {
+            refreshVillagerStatusCheckboxes(false);
         }
     }
 

@@ -206,9 +206,9 @@ public class NetworkHandler {
         );
 
         registrar.playToServer(
-                ClaimRecruitDeedC2SPacket.TYPE,
-                ClaimRecruitDeedC2SPacket.STREAM_CODEC,
-                ClaimRecruitDeedC2SPacket::handle
+                ExchangeVillagerDeedC2SPacket.TYPE,
+                ExchangeVillagerDeedC2SPacket.STREAM_CODEC,
+                ExchangeVillagerDeedC2SPacket::handle
         );
 
         OneManager.LOGGER.info("Registered network payloads for OneManager.");

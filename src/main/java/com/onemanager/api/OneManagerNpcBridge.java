@@ -34,7 +34,8 @@ import java.util.UUID;
 public final class OneManagerNpcBridge {
 
     public static final String ONETRADE_MOD_ID = "onetrade";
-    public static final long VILLAGER_KILL_REP_COOLDOWN_TICKS = 12_000L; // 10 minutes (600s * 20 ticks)
+    public static final long VILLAGER_KILL_REP_COOLDOWN_TICKS = 28_800L; // 24 minutes (1440s * 20 ticks)
+    public static final long SETTLEMENT_COOLDOWN_TICKS = 28_800L; // 24 minutes (1440s * 20 ticks)
 
     @Nullable
     private static Boolean testOneTradeLoadedOverride = null;
@@ -228,6 +229,7 @@ public final class OneManagerNpcBridge {
 
         CharacterWorldData worldData = CharacterWorldData.get(server);
         List<NpcVillagerEntry> updated = new ArrayList<>(worldData.getNpcVillagers());
+        boolean isNewVillager = updated.stream().noneMatch(v -> entry.getId().equals(v.getId()));
         for (NpcVillagerEntry existing : updated) {
             if (existing.getId().equals(entry.getId())) {
                 if (entry.getFactionId() == null && existing.getFactionId() != null) {
@@ -240,6 +242,10 @@ public final class OneManagerNpcBridge {
         }
         updated.removeIf(v -> v.getId().equals(entry.getId()));
         updated.add(entry);
+
+        if (isNewVillager && server.overworld() != null) {
+            worldData.startSettlementCooldown(server.overworld().getGameTime(), SETTLEMENT_COOLDOWN_TICKS);
+        }
 
         worldData.setNpcVillagers(updated);
         worldData.recalculateNpcCountsFromEntries();
@@ -286,7 +292,7 @@ public final class OneManagerNpcBridge {
 
     /**
      * Applies Knyaz reputation penalty upon killing a custom State Villager:
-     * penalty = clampRank(villagerLevel) * 3, subject to a global 10-minute cooldown.
+     * penalty = clampRank(villagerLevel) * 3, subject to a global 24-minute ("Террор") cooldown.
      */
     public static int onStateVillagerKilled(ServerLevel level, int villagerLevel, @Nullable Entity killer) {
         if (level == null || level.getServer() == null) return 0;
@@ -294,35 +300,36 @@ public final class OneManagerNpcBridge {
         int penalty = clampedLevel * 3;
 
         CharacterWorldData worldData = CharacterWorldData.get(level.getServer());
-        if (!worldData.hasKnyaz()) {
-            return 0;
-        }
-
         long now = level.getGameTime();
         if (worldData.getRemainingVillagerKillRepCooldownTicks(now) > 0L) {
             return 0;
         }
 
-        String killerName = killer != null ? killer.getName().getString() : "Неизвестно";
-        int appliedDelta = worldData.applyReputationChange(
-                -penalty,
-                killerName + " (Гибель жителя ур. " + clampedLevel + ")"
-        );
-        if (appliedDelta != 0) {
-            worldData.startVillagerKillRepCooldown(now, VILLAGER_KILL_REP_COOLDOWN_TICKS);
-            NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
+        // Always activate the 24-minute "Террор" cooldown on villager kill even if no Knyaz exists yet
+        worldData.startVillagerKillRepCooldown(now, VILLAGER_KILL_REP_COOLDOWN_TICKS);
 
-            ServerPlayer knyazPlayer = worldData.getKnyazUuid() != null
-                    ? level.getServer().getPlayerList().getPlayer(worldData.getKnyazUuid())
-                    : null;
-            if (knyazPlayer != null) {
-                knyazPlayer.sendSystemMessage(
-                        Component.literal("⚖ Репутация Князя снижена на " + appliedDelta
-                                + " (погиб житель ур. " + clampedLevel + "). Кд штрафа: 10 мин.")
-                                .withStyle(ChatFormatting.RED)
-                );
+        int appliedDelta = 0;
+        if (worldData.hasKnyaz()) {
+            String killerName = killer != null ? killer.getName().getString() : "Неизвестно";
+            appliedDelta = worldData.applyReputationChange(
+                    -penalty,
+                    killerName + " (Гибель жителя ур. " + clampedLevel + ")"
+            );
+            if (appliedDelta != 0) {
+                ServerPlayer knyazPlayer = worldData.getKnyazUuid() != null
+                        ? level.getServer().getPlayerList().getPlayer(worldData.getKnyazUuid())
+                        : null;
+                if (knyazPlayer != null) {
+                    knyazPlayer.sendSystemMessage(
+                            Component.literal("⚖ Репутация Князя снижена на " + appliedDelta
+                                    + " (погиб житель ур. " + clampedLevel + "). Кд штрафа: 24 мин.")
+                                    .withStyle(ChatFormatting.RED)
+                    );
+                }
             }
         }
+        worldData.setDirty();
+        NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
         return -appliedDelta;
     }
 
@@ -330,7 +337,27 @@ public final class OneManagerNpcBridge {
         if (server == null) return;
         CharacterWorldData worldData = CharacterWorldData.get(server);
         worldData.clearVillagerKillRepCooldown();
+        worldData.clearSettlementCooldown();
         NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
+    }
+
+    public static void startSettlementCooldown(@Nullable MinecraftServer server) {
+        if (server == null || server.overworld() == null) return;
+        CharacterWorldData worldData = CharacterWorldData.get(server);
+        worldData.startSettlementCooldown(server.overworld().getGameTime(), SETTLEMENT_COOLDOWN_TICKS);
+        NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
+    }
+
+    public static void clearSettlementCooldown(@Nullable MinecraftServer server) {
+        if (server == null) return;
+        CharacterWorldData worldData = CharacterWorldData.get(server);
+        worldData.clearSettlementCooldown();
+        NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
+    }
+
+    public static long getRemainingSettlementCooldownTicks(@Nullable MinecraftServer server) {
+        if (server == null || server.overworld() == null) return 0L;
+        return CharacterWorldData.get(server).getRemainingSettlementCooldownTicks(server.overworld().getGameTime());
     }
 
     public static boolean tryChargeSpr(@Nullable ServerPlayer player, long amount, String failureMessage) {

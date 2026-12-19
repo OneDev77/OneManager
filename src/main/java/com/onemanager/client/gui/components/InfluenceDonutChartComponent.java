@@ -36,6 +36,8 @@ import java.util.function.Consumer;
  */
 public class InfluenceDonutChartComponent extends BaseComponent {
     private static final List<ClientTooltipComponent> EMPTY_TOOLTIP = Collections.emptyList();
+    private static final ResourceLocation VILLAGER_TEXTURE =
+            ResourceLocation.withDefaultNamespace("textures/entity/villager/villager.png");
 
     public record Segment(
             UUID factionId,
@@ -196,7 +198,7 @@ public class InfluenceDonutChartComponent extends BaseComponent {
             }
         }
 
-        // Draw villager icon (same icon as recruited count on faction cards) + total resident count inside donut core
+        // Draw villager head portrait + total resident count inside donut core
         int iconSize = innerRadius >= 52.0f ? 22 : 16;
         float numScale = 1.4f;
         int blockH = iconSize + 5 + Math.round(9 * numScale);
@@ -206,7 +208,14 @@ public class InfluenceDonutChartComponent extends BaseComponent {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        context.blit(InfluenceBoardPanelBuilder.TEXTURE_VILLAGER_ICON, iconX, iconY, iconSize, iconSize, 0, 0, 16, 16, 16, 16);
+        // Vanilla 64x64 villager face front (u=8, v=9, 8x8)
+        context.blit(VILLAGER_TEXTURE, iconX, iconY, iconSize, iconSize, 8, 9, 8, 8, 64, 64);
+        // Vanilla 64x64 villager nose overlay (u=26, v=2, 2x4) centered on lower face
+        int noseW = Math.max(2, Math.round(iconSize * 0.25f));
+        int noseH = Math.max(2, Math.round(iconSize * 0.44f));
+        int noseX = iconX + (iconSize - noseW) / 2;
+        int noseY = iconY + Math.round(iconSize * 0.50f);
+        context.blit(VILLAGER_TEXTURE, noseX, noseY, noseW, noseH, 26, 2, 2, 4, 64, 64);
 
         Font font = Minecraft.getInstance().font;
         if (font != null) {

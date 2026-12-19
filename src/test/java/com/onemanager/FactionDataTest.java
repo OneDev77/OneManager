@@ -452,18 +452,27 @@ public class FactionDataTest {
         assertEquals(new OneManagerNpcBridge.PlayerFunds(0, 0L), OneManagerNpcBridge.getPlayerFunds(null));
         assertFalse(OneManagerNpcBridge.tryChargeSpr(null, 200L, ""));
 
-        // 5. Villager kill reputation 10-minute cooldown math and NBT persistence
-        assertEquals(12_000L, OneManagerNpcBridge.VILLAGER_KILL_REP_COOLDOWN_TICKS);
+        // 5. Villager kill ("Террор") and settlement ("Заселение") 24-minute cooldown math and NBT persistence
+        assertEquals(28_800L, OneManagerNpcBridge.VILLAGER_KILL_REP_COOLDOWN_TICKS);
+        assertEquals(28_800L, OneManagerNpcBridge.SETTLEMENT_COOLDOWN_TICKS);
         CharacterWorldData cooldownData = new CharacterWorldData();
         assertEquals(0L, cooldownData.getRemainingVillagerKillRepCooldownTicks(5_000L));
+        assertEquals(0L, cooldownData.getRemainingSettlementCooldownTicks(5_000L));
         cooldownData.startVillagerKillRepCooldown(5_000L, OneManagerNpcBridge.VILLAGER_KILL_REP_COOLDOWN_TICKS);
-        assertEquals(12_000L, cooldownData.getRemainingVillagerKillRepCooldownTicks(5_000L));
-        assertEquals(6_000L, cooldownData.getRemainingVillagerKillRepCooldownTicks(11_000L));
-        assertEquals(0L, cooldownData.getRemainingVillagerKillRepCooldownTicks(17_000L));
+        cooldownData.startSettlementCooldown(5_000L, OneManagerNpcBridge.SETTLEMENT_COOLDOWN_TICKS);
+        assertEquals(28_800L, cooldownData.getRemainingVillagerKillRepCooldownTicks(5_000L));
+        assertEquals(14_400L, cooldownData.getRemainingVillagerKillRepCooldownTicks(19_400L));
+        assertEquals(0L, cooldownData.getRemainingVillagerKillRepCooldownTicks(33_800L));
+        assertEquals(28_800L, cooldownData.getRemainingSettlementCooldownTicks(5_000L));
+        assertEquals(14_400L, cooldownData.getRemainingSettlementCooldownTicks(19_400L));
+        assertEquals(0L, cooldownData.getRemainingSettlementCooldownTicks(33_800L));
 
         CharacterWorldData reloadedCooldown = CharacterWorldData.load(cooldownData.save(new CompoundTag()));
-        assertEquals(6_000L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(11_000L));
+        assertEquals(14_400L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(19_400L));
+        assertEquals(14_400L, reloadedCooldown.getRemainingSettlementCooldownTicks(19_400L));
         reloadedCooldown.clearVillagerKillRepCooldown();
-        assertEquals(0L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(11_000L));
+        reloadedCooldown.clearSettlementCooldown();
+        assertEquals(0L, reloadedCooldown.getRemainingVillagerKillRepCooldownTicks(19_400L));
+        assertEquals(0L, reloadedCooldown.getRemainingSettlementCooldownTicks(19_400L));
     }
 }
