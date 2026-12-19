@@ -7,7 +7,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.onemanager.data.CharacterWorldData;
 import com.onemanager.faction.FactionData;
-import com.onemanager.faction.FactionHistoryEntry;
 import com.onemanager.faction.FactionLogoStorage;
 import com.onemanager.faction.FactionManager;
 import com.onemanager.item.ModItems;
@@ -84,48 +83,26 @@ public class ModCommands {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
-        // Single variant for each custom command:
-        // 1. State Brand: /oh:statebrand
-        dispatcher.register(buildStateBrandCommand("oh:statebrand"));
-
-        // 2. Profession slots: /oh:profslots
-        dispatcher.register(buildProfSlotsCommand("oh:profslots"));
-
-        // 3. Remains: /oh:giveremains
-        dispatcher.register(buildGiveRemainsCommand("oh:giveremains"));
-
-        // 4. Character history hub: /oh:charhistory
-        registerCharHistoryCommand(dispatcher, "oh:charhistory");
-
-        // 5. Job management: /oh:getjob, /oh:losejob
-        registerJobCommands(dispatcher, "oh:getjob", "oh:losejob");
-
-        // 6. Faction: /oh:faction
-        dispatcher.register(buildFactionCommand("oh:faction"));
-
-        // 7. License: /oh:license
-        dispatcher.register(buildLicenseCommand("oh:license"));
-
-        // 8. World Level: /oh:worldlevel
-        dispatcher.register(buildWorldLevelCommand("oh:worldlevel"));
-
-        // 9. Treasury: /oh:treasury
-        dispatcher.register(buildTreasuryCommand("oh:treasury"));
-
-        // 10. Tax rate: /oh:settax
-        dispatcher.register(buildSetTaxCommand("oh:settax"));
-
-        // 12. Cycle / Calendar: /oh:cycle
-        dispatcher.register(buildCycleCommand("oh:cycle"));
-
-        // 13. Profession progress: /oh:profprogress
-        dispatcher.register(buildProfProgressCommand("oh:profprogress"));
-
-        // 14. Knyaz Management: /oh:knyaz
-        dispatcher.register(buildKnyazCommand("oh:knyaz"));
-
-        // 15. Knyaz Reputation: /oh:reputation
-        dispatcher.register(buildReputationCommand("oh:reputation"));
+        // Unified root command matching /oneshop and /onetrade: /onemanager <subcommand>
+        dispatcher.register(
+                Commands.literal("onemanager")
+                        .then(buildStateBrandCommand("statebrand"))
+                        .then(buildProfSlotsCommand("profslots"))
+                        .then(buildGiveRemainsCommand("giveremains"))
+                        .then(buildCharHistoryCommand("charhistory"))
+                        .then(buildGetJobCommand("getjob"))
+                        .then(buildLoseJobCommand("losejob"))
+                        .then(buildFactionCommand("faction"))
+                        .then(buildLicenseCommand("license"))
+                        .then(buildWorldLevelCommand("worldlevel"))
+                        .then(buildTreasuryCommand("treasury"))
+                        .then(buildSetTaxCommand("settax"))
+                        .then(buildCycleCommand("cycle"))
+                        .then(buildProfProgressCommand("profprogress"))
+                        .then(buildKnyazCommand("knyaz"))
+                        .then(buildReputationCommand("reputation"))
+                        .then(GiveCrownCommand.buildGiveCrownSubLiteral("give_crown"))
+        );
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildReputationCommand(String name) {
@@ -196,18 +173,16 @@ public class ModCommands {
         return 1;
     }
 
-    private static void registerCharHistoryCommand(CommandDispatcher<CommandSourceStack> dispatcher, String literal) {
-        dispatcher.register(
-                Commands.literal(literal)
-                        .executes(ctx -> openCharHistory(ctx.getSource()))
-        );
+    private static LiteralArgumentBuilder<CommandSourceStack> buildCharHistoryCommand(String literal) {
+        return Commands.literal(literal)
+                .executes(ctx -> openCharHistory(ctx.getSource()));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildGiveRemainsCommand(String name) {
         return Commands.literal(name)
                 .requires(source -> source.hasPermission(2) || (source.getEntity() instanceof ServerPlayer sp && sp.isCreative()))
                 .executes(ctx -> {
-                    ctx.getSource().sendFailure(Component.literal("Использование: /" + name + " <цели> <имя предка> или /" + name + " self <имя предка>").withStyle(ChatFormatting.RED));
+                    ctx.getSource().sendFailure(Component.literal("Использование: /onemanager " + name + " <цели> <имя предка> или /onemanager " + name + " self <имя предка>").withStyle(ChatFormatting.RED));
                     return 0;
                 })
                 .then(Commands.literal("self")
@@ -367,9 +342,24 @@ public class ModCommands {
         return targets.size();
     }
 
-    private static void registerJobCommands(CommandDispatcher<CommandSourceStack> dispatcher, String getLiteral, String loseLiteral) {
-        dispatcher.register(
-                Commands.literal(getLiteral)
+    private static LiteralArgumentBuilder<CommandSourceStack> buildGetJobCommand(String getLiteral) {
+        return Commands.literal(getLiteral)
+                .then(Commands.argument("job_name", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            for (Profession p : ProfessionRegistry.getAll()) {
+                                builder.suggest(String.valueOf(p.getId()));
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            String job = StringArgumentType.getString(ctx, "job_name");
+                            giveJob(ctx.getSource(), Collections.singleton(player), job);
+                            return 1;
+                        })
+                )
+                .then(Commands.argument("targets", EntityArgument.players())
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("job_name", StringArgumentType.word())
                                 .suggests((ctx, builder) -> {
                                     for (Profession p : ProfessionRegistry.getAll()) {
@@ -378,33 +368,33 @@ public class ModCommands {
                                     return builder.buildFuture();
                                 })
                                 .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
                                     String job = StringArgumentType.getString(ctx, "job_name");
-                                    giveJob(ctx.getSource(), Collections.singleton(player), job);
-                                    return 1;
+                                    giveJob(ctx.getSource(), targets, job);
+                                    return targets.size();
                                 })
                         )
-                        .then(Commands.argument("targets", EntityArgument.players())
-                                .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("job_name", StringArgumentType.word())
-                                        .suggests((ctx, builder) -> {
-                                            for (Profession p : ProfessionRegistry.getAll()) {
-                                                builder.suggest(String.valueOf(p.getId()));
-                                            }
-                                            return builder.buildFuture();
-                                        })
-                                        .executes(ctx -> {
-                                            Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
-                                            String job = StringArgumentType.getString(ctx, "job_name");
-                                            giveJob(ctx.getSource(), targets, job);
-                                            return targets.size();
-                                        })
-                                )
-                        )
-        );
+                );
+    }
 
-        dispatcher.register(
-                Commands.literal(loseLiteral)
+    private static LiteralArgumentBuilder<CommandSourceStack> buildLoseJobCommand(String loseLiteral) {
+        return Commands.literal(loseLiteral)
+                .then(Commands.argument("job_name", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            for (Profession p : ProfessionRegistry.getAll()) {
+                                builder.suggest(String.valueOf(p.getId()));
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            String job = StringArgumentType.getString(ctx, "job_name");
+                            removeJob(ctx.getSource(), Collections.singleton(player), job);
+                            return 1;
+                        })
+                )
+                .then(Commands.argument("targets", EntityArgument.players())
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("job_name", StringArgumentType.word())
                                 .suggests((ctx, builder) -> {
                                     for (Profession p : ProfessionRegistry.getAll()) {
@@ -413,30 +403,13 @@ public class ModCommands {
                                     return builder.buildFuture();
                                 })
                                 .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
                                     String job = StringArgumentType.getString(ctx, "job_name");
-                                    removeJob(ctx.getSource(), Collections.singleton(player), job);
-                                    return 1;
+                                    removeJob(ctx.getSource(), targets, job);
+                                    return targets.size();
                                 })
                         )
-                        .then(Commands.argument("targets", EntityArgument.players())
-                                .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("job_name", StringArgumentType.word())
-                                        .suggests((ctx, builder) -> {
-                                            for (Profession p : ProfessionRegistry.getAll()) {
-                                                builder.suggest(String.valueOf(p.getId()));
-                                            }
-                                            return builder.buildFuture();
-                                        })
-                                        .executes(ctx -> {
-                                            Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
-                                            String job = StringArgumentType.getString(ctx, "job_name");
-                                            removeJob(ctx.getSource(), targets, job);
-                                            return targets.size();
-                                        })
-                                )
-                        )
-        );
+                );
     }
 
     private static void giveJob(CommandSourceStack source, Collection<ServerPlayer> targets, String jobName) {
@@ -592,7 +565,7 @@ public class ModCommands {
                     if (player != null) {
                         return getStateBrands(ctx.getSource(), player);
                     } else {
-                        ctx.getSource().sendFailure(Component.literal("Используйте: /" + name + " <add|remove|set|get|give> ...").withStyle(ChatFormatting.RED));
+                        ctx.getSource().sendFailure(Component.literal("Используйте: /onemanager " + name + " <add|remove|set|get|give> ...").withStyle(ChatFormatting.RED));
                         return 0;
                     }
                 })
@@ -867,7 +840,7 @@ public class ModCommands {
                     if (player != null) {
                         return getProfSlots(ctx.getSource(), player);
                     } else {
-                        ctx.getSource().sendFailure(Component.literal("Используйте: /" + name + " <get|set|add> ...").withStyle(ChatFormatting.RED));
+                        ctx.getSource().sendFailure(Component.literal("Используйте: /onemanager " + name + " <get|set|add> ...").withStyle(ChatFormatting.RED));
                         return 0;
                     }
                 })
@@ -1007,33 +980,33 @@ public class ModCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> buildFactionCommand(String name) {
         return Commands.literal(name)
                 .executes(ctx -> {
-                    ServerPlayer player = ctx.getSource().getPlayer();
-                    if (player != null) {
-                        return getFaction(ctx.getSource(), player);
-                    } else {
-                        ctx.getSource().sendFailure(Component.literal("Используйте: /" + name + " <get|set|list|npc|neutral|total|reseed> ...").withStyle(ChatFormatting.RED));
-                        return 0;
-                    }
+                    ctx.getSource().sendFailure(Component.literal("Используйте: /onemanager " + name + " <create|set> ...").withStyle(ChatFormatting.RED));
+                    return 0;
                 })
-                .then(Commands.literal("get")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            return getFaction(ctx.getSource(), player);
-                        })
-                        .then(Commands.argument("target", EntityArgument.player())
+                .then(Commands.literal("create")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("factionName", StringArgumentType.greedyString())
                                 .executes(ctx -> {
-                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
-                                    return getFaction(ctx.getSource(), target);
+                                    String factionName = StringArgumentType.getString(ctx, "factionName");
+                                    return createEmptyFaction(ctx.getSource(), factionName);
                                 })
                         )
-                )
-                .then(Commands.literal("list")
-                        .executes(ctx -> listFactions(ctx.getSource()))
                 )
                 .then(Commands.literal("set")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("targets", EntityArgument.players())
                                 .then(Commands.argument("factionName", StringArgumentType.greedyString())
+                                        .suggests((ctx, builder) -> {
+                                            if (ctx.getSource().getServer() != null) {
+                                                CharacterWorldData wd = CharacterWorldData.get(ctx.getSource().getServer());
+                                                for (FactionData f : wd.getAllFactions()) {
+                                                    if (f.getName() != null && !f.getName().isEmpty()) {
+                                                        builder.suggest(f.getName());
+                                                    }
+                                                }
+                                            }
+                                            return builder.buildFuture();
+                                        })
                                         .executes(ctx -> {
                                             Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
                                             String faction = StringArgumentType.getString(ctx, "factionName");
@@ -1041,143 +1014,31 @@ public class ModCommands {
                                         })
                                 )
                         )
-                )
-                .then(Commands.literal("npc")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("count", IntegerArgumentType.integer(0))
-                                .then(Commands.argument("factionName", StringArgumentType.greedyString())
-                                        .executes(ctx -> {
-                                            int count = IntegerArgumentType.getInteger(ctx, "count");
-                                            String factionName = StringArgumentType.getString(ctx, "factionName");
-                                            return setFactionNpcCount(ctx.getSource(), factionName, count);
-                                        })
-                                )
-                        )
-                )
-                .then(Commands.literal("neutral")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("count", IntegerArgumentType.integer(0))
-                                .executes(ctx -> {
-                                    int count = IntegerArgumentType.getInteger(ctx, "count");
-                                    CharacterWorldData wd = CharacterWorldData.get(ctx.getSource().getServer());
-                                    wd.setNeutralNpcCount(count);
-                                    NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-                                    ctx.getSource().sendSuccess(() -> Component.literal("Нейтральных НПС жителей установлено: " + count).withStyle(ChatFormatting.GREEN), true);
-                                    return 1;
-                                })
-                        )
-                )
-                .then(Commands.literal("total")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("count", IntegerArgumentType.integer(0))
-                                .executes(ctx -> {
-                                    int count = IntegerArgumentType.getInteger(ctx, "count");
-                                    CharacterWorldData wd = CharacterWorldData.get(ctx.getSource().getServer());
-                                    wd.setTotalNpcPopulation(count);
-                                    NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-                                    ctx.getSource().sendSuccess(() -> Component.literal("Общее население НПС установлено: " + count).withStyle(ChatFormatting.GREEN), true);
-                                    return 1;
-                                })
-                        )
-                )
-                .then(Commands.literal("reseed")
-                        .requires(source -> source.hasPermission(2))
-                        .executes(ctx -> {
-                            MinecraftServer server = ctx.getSource().getServer();
-                            CharacterWorldData wd = CharacterWorldData.get(server);
-                            wd.reseedTestFactions(server);
-                            NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-                            ctx.getSource().sendSuccess(() -> Component.literal("Заглушки фракций и НПС очищены (активны только данные игроков и жителей OneTrade).").withStyle(ChatFormatting.GREEN), true);
-                            return 1;
-                        })
-                )
-                .then(Commands.literal("income")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(-100000, 100000))
-                                .then(Commands.argument("factionName", StringArgumentType.greedyString())
-                                        .executes(ctx -> {
-                                            int amount = IntegerArgumentType.getInteger(ctx, "amount");
-                                            String factionName = StringArgumentType.getString(ctx, "factionName");
-                                            return recordTestFactionIncome(ctx.getSource(), factionName, amount);
-                                        })
-                                )
-                        )
-                )
-                .then(Commands.literal("snapshot")
-                        .requires(source -> source.hasPermission(2))
-                        .executes(ctx -> {
-                            CharacterWorldData wd = CharacterWorldData.get(ctx.getSource().getServer());
-                            wd.refreshAllFactionHistorySnapshots();
-                            NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-                            ctx.getSource().sendSuccess(() -> Component.literal("Публичные снимки истории фракций обновлены.").withStyle(ChatFormatting.GREEN), true);
-                            return 1;
-                        })
                 );
     }
 
-    private static int listFactions(CommandSourceStack source) {
-        CharacterWorldData wd = CharacterWorldData.get(source.getServer());
-        int totalNpc = FactionManager.getEffectiveTotalNpcPopulation(wd);
-        int neutralNpc = wd.getNeutralNpcCount();
-        source.sendSuccess(() -> Component.literal("Фракции (НПС всего: " + totalNpc + ", нейтральных: " + neutralNpc + "):").withStyle(ChatFormatting.GOLD), false);
-        for (FactionData f : FactionManager.getFactionsSortedByInfluence(wd)) {
-            int pct = FactionManager.getInfluencePercent(wd, f);
-            int players = FactionManager.getPlayerMemberCount(wd, f.getId());
-            source.sendSuccess(() -> Component.literal(" - " + f.getName() + " | " + pct + "% (" + f.getRecruitedNpcCount() + " НПС) | " + players + " игр. | " + (f.isOpenForJoining() ? "Открыта" : "Закрыта"))
-                    .withStyle(ChatFormatting.GRAY), false);
-        }
-        return 1;
-    }
-
-    private static int setFactionNpcCount(CommandSourceStack source, String factionName, int count) {
-        CharacterWorldData wd = CharacterWorldData.get(source.getServer());
-        FactionData faction = wd.getFactionByName(factionName);
-        if (faction == null) {
-            source.sendFailure(Component.literal("Фракция «" + factionName + "» не найдена.").withStyle(ChatFormatting.RED));
+    private static int createEmptyFaction(CommandSourceStack source, String rawName) {
+        String trimmed = rawName == null ? "" : rawName.trim();
+        if (trimmed.isEmpty()) {
+            source.sendFailure(Component.literal("Название фракции не может быть пустым.").withStyle(ChatFormatting.RED));
             return 0;
         }
-        int oldCount = faction.getRecruitedNpcCount();
-        faction.setRecruitedNpcCount(count);
-        int diff = count - oldCount;
-        if (diff > 0) {
-            wd.recordFactionHistory(faction.getId(), FactionHistoryEntry.Type.NPC_RECRUIT, diff,
-                    "Завербованы жители: +" + diff + " чел.");
-        } else if (diff < 0) {
-            wd.recordFactionHistory(faction.getId(), FactionHistoryEntry.Type.NPC_LOSS, diff,
-                    "Потеряны жители: " + diff + " чел.");
-        }
-        wd.setDirty();
-        NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-        int pct = FactionManager.getInfluencePercent(wd, faction);
-        source.sendSuccess(() -> Component.literal("У фракции «" + faction.getName() + "» завербованных НПС: " + count + " (" + pct + "%).").withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
-    private static int recordTestFactionIncome(CommandSourceStack source, String factionName, int amount) {
         CharacterWorldData wd = CharacterWorldData.get(source.getServer());
-        FactionData faction = wd.getFactionByName(factionName);
-        if (faction == null) {
-            source.sendFailure(Component.literal("Фракция «" + factionName + "» не найдена.").withStyle(ChatFormatting.RED));
+        if (wd.getFactionByName(trimmed) != null) {
+            source.sendFailure(Component.literal("Фракция «" + trimmed + "» уже существует.").withStyle(ChatFormatting.RED));
             return 0;
         }
-        String desc = amount >= 0
-                ? "Доход с жителей (" + faction.getRecruitedNpcCount() + " чел.)"
-                : "Расход на содержание (" + faction.getRecruitedNpcCount() + " чел.)";
-        wd.recordFactionHistory(faction.getId(), FactionHistoryEntry.Type.MONEY_INCOME, amount, desc);
+        FactionData created = wd.createFaction(trimmed, "", "", "", FactionManager.pickPaletteColor(wd.getAllFactions().size()));
+        if (created == null) {
+            source.sendFailure(Component.literal("Не удалось создать фракцию.").withStyle(ChatFormatting.RED));
+            return 0;
+        }
         NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(wd.save(new CompoundTag()), false));
-        source.sendSuccess(() -> Component.literal("Запись в историю фракции «" + faction.getName() + "»: " + (amount >= 0 ? "+" : "") + amount + " $PR.").withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
-    private static int getFaction(CommandSourceStack source, ServerPlayer target) {
-        CharacterWorldData worldData = CharacterWorldData.get(target.server);
-        String faction = worldData.getFaction(target.getUUID());
-        String display = faction.isEmpty() ? "Не состоит" : faction;
+        final String finalName = created.getName();
         source.sendSuccess(() ->
-                Component.literal("Фракция игрока " + target.getName().getString() + ": ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.literal(display).withStyle(ChatFormatting.GOLD)),
-                false
+                Component.literal("Создана пустая фракция «" + finalName + "».")
+                        .withStyle(ChatFormatting.GREEN),
+                true
         );
         return 1;
     }
@@ -1220,7 +1081,7 @@ public class ModCommands {
                     if (player != null) {
                         return listLicenses(ctx.getSource(), player);
                     } else {
-                        ctx.getSource().sendFailure(Component.literal("Используйте: /" + name + " <list|add|remove> ...").withStyle(ChatFormatting.RED));
+                        ctx.getSource().sendFailure(Component.literal("Используйте: /onemanager " + name + " <list|add|remove> ...").withStyle(ChatFormatting.RED));
                         return 0;
                     }
                 })
@@ -1400,7 +1261,7 @@ public class ModCommands {
                                         worldData.setTreasury(amount);
                                     }
                                     long finalAmt = worldData.getTreasury();
-                                    logTreasuryCmd(ctx.getSource(), worldData, "= " + String.format("%,d", finalAmt).replace(',', ' ') + " $PR (Команда /oh:treasury set)");
+                                    logTreasuryCmd(ctx.getSource(), worldData, "= " + String.format("%,d", finalAmt).replace(',', ' ') + " $PR (Команда /onemanager treasury set)");
                                     worldData.setDirty();
                                     NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
                                     ctx.getSource().sendSuccess(() -> Component.literal("Казна установлена на: ")
@@ -1422,7 +1283,7 @@ public class ModCommands {
                                     if (worldData.getTreasuryChests().isEmpty()) {
                                         worldData.addTreasury(amount);
                                     }
-                                    logTreasuryCmd(ctx.getSource(), worldData, "+" + String.format("%,d", added).replace(',', ' ') + " $PR (Команда /oh:treasury add)");
+                                    logTreasuryCmd(ctx.getSource(), worldData, "+" + String.format("%,d", added).replace(',', ' ') + " $PR (Команда /onemanager treasury add)");
                                     worldData.setDirty();
                                     NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
                                     ctx.getSource().sendSuccess(() -> Component.literal("В казну добавлено: ")
@@ -1443,7 +1304,7 @@ public class ModCommands {
                                     long removed = !worldData.getTreasuryChests().isEmpty()
                                             ? worldData.withdrawFromChests(srv, amount)
                                             : worldData.removeTreasury(amount);
-                                    logTreasuryCmd(ctx.getSource(), worldData, "-" + String.format("%,d", removed).replace(',', ' ') + " $PR (Команда /oh:treasury remove)");
+                                    logTreasuryCmd(ctx.getSource(), worldData, "-" + String.format("%,d", removed).replace(',', ' ') + " $PR (Команда /onemanager treasury remove)");
                                     worldData.setDirty();
                                     NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
                                     ctx.getSource().sendSuccess(() -> Component.literal("Из казны убавлено: ")
@@ -1464,7 +1325,7 @@ public class ModCommands {
                                     long removed = !worldData.getTreasuryChests().isEmpty()
                                             ? worldData.withdrawFromChests(srv, amount)
                                             : worldData.removeTreasury(amount);
-                                    logTreasuryCmd(ctx.getSource(), worldData, "-" + String.format("%,d", removed).replace(',', ' ') + " $PR (Команда /oh:treasury sub)");
+                                    logTreasuryCmd(ctx.getSource(), worldData, "-" + String.format("%,d", removed).replace(',', ' ') + " $PR (Команда /onemanager treasury sub)");
                                     worldData.setDirty();
                                     NetworkHandler.broadcastToAll(new SyncAllCharactersPacket(worldData.save(new CompoundTag()), false));
                                     ctx.getSource().sendSuccess(() -> Component.literal("Из казны убавлено: ")

@@ -19,8 +19,8 @@ import java.util.Collections;
 public class GiveCrownCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // Single variant: /oh:give_crown [targets]
-        dispatcher.register(buildGiveCrownLiteral("oh:give_crown"));
+        // Unified root command: /onemanager give_crown [targets]
+        dispatcher.register(Commands.literal("onemanager").then(buildGiveCrownSubLiteral("give_crown")));
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildGiveCrownLiteral(String literalName) {

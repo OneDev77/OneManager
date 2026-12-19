@@ -286,8 +286,8 @@ public class RebirthScreen extends BaseOwoScreen<FlowLayout> {
         form.child(raceBox.margins(Insets.bottom(6)));
 
         // 4. Appearance input
-        form.child(Components.label(Component.literal("Внешность:").withStyle(ChatFormatting.WHITE)).margins(Insets.bottom(2)));
-        appearanceBox = new EditBoxComponent(Minecraft.getInstance().font, fieldW, 20, Component.literal("Внешность"));
+        form.child(Components.label(Component.literal("Особенности (внешность):").withStyle(ChatFormatting.WHITE)).margins(Insets.bottom(2)));
+        appearanceBox = new EditBoxComponent(Minecraft.getInstance().font, fieldW, 20, Component.literal("Особенности (внешность)"));
         appearanceBox.setMaxLength(100);
         appearanceBox.setValue(draftAppearance);
         appearanceBox.setHint(Component.literal("Рост, цвет глаз, телосложение, приметы...").withStyle(ChatFormatting.DARK_GRAY));

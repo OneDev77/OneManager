@@ -1,7 +1,6 @@
 package com.onemanager.event;
 
 import com.onemanager.OneManager;
-import com.onemanager.command.GiveCrownCommand;
 import com.onemanager.data.KnyazSavedData;
 import com.onemanager.item.CrownItem;
 import com.onemanager.reputation.KnyazResistance;
@@ -31,7 +30,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ItemStackedOnOtherEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -424,14 +422,6 @@ public class CrownEvents {
                 event.setCanceled(true);
             }
         }
-    }
-
-    /**
-     * Register commands.
-     */
-    @SubscribeEvent
-    public static void onRegisterCommands(RegisterCommandsEvent event) {
-        GiveCrownCommand.register(event.getDispatcher());
     }
 
     /**

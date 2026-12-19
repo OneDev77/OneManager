@@ -3236,7 +3236,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         // Appearance
         if (!active.getAppearance().isEmpty()) {
-            detailsFlow.child(Components.label(Component.literal("Внешность:").withStyle(ChatFormatting.GRAY)).margins(Insets.top(2)));
+            detailsFlow.child(Components.label(Component.literal("Особенности (внешность):").withStyle(ChatFormatting.GRAY)).margins(Insets.top(2)));
             LabelComponent appLabel = Components.label(Component.literal(active.getAppearance()).withStyle(ChatFormatting.WHITE));
             appLabel.maxWidth(280);
             detailsFlow.child(appLabel);
@@ -3349,7 +3349,7 @@ public class CharHistoryScreen extends BaseOwoScreen<StackLayout> {
 
         // Appearance
         if (!dead.getAppearance().isEmpty()) {
-            detailsFlow.child(Components.label(Component.literal("Внешность:").withStyle(ChatFormatting.GRAY)).margins(Insets.top(2)));
+            detailsFlow.child(Components.label(Component.literal("Особенности (внешность):").withStyle(ChatFormatting.GRAY)).margins(Insets.top(2)));
             LabelComponent appLabel = Components.label(Component.literal(dead.getAppearance()).withStyle(ChatFormatting.WHITE));
             appLabel.maxWidth(280);
             detailsFlow.child(appLabel);

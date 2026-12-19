@@ -1,5 +1,6 @@
 package com.onemanager.client.gui.faction;
 
+import com.onemanager.api.OneManagerNpcBridge;
 import com.onemanager.client.gui.UiSoundHelper;
 import com.onemanager.client.gui.components.EditBoxComponent;
 import com.onemanager.client.gui.components.FactionBannerComponent;
@@ -16,6 +17,7 @@ import com.onemanager.faction.FactionData;
 import com.onemanager.faction.FactionHistoryEntry;
 import com.onemanager.faction.FactionManager;
 import com.onemanager.faction.NpcVillagerEntry;
+import com.onemanager.network.ClaimRecruitDeedC2SPacket;
 import com.onemanager.network.NetworkHandler;
 import com.onemanager.network.UpdateFactionC2SPacket;
 import com.onemanager.network.UploadFactionLogoC2SPacket;
@@ -37,10 +39,12 @@ import io.wispforest.owo.ui.core.VerticalAlignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BannerItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -410,12 +414,13 @@ public final class MyFactionPanelBuilder {
         rightCol.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofArgb(theme.borderSubtleArgb())));
 
         FlowLayout membersList = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        membersList.padding(Insets.of(0, 2, 0, 6));
         membersList.gap(4);
         ClientPacketListener conn = Minecraft.getInstance().getConnection();
 
         if (members.isEmpty()) {
             LabelComponent noMem = Components.label(Component.literal("Нет активных участников").withStyle(ChatFormatting.DARK_GRAY));
-            noMem.maxWidth(164);
+            noMem.maxWidth(156);
             membersList.child(noMem);
         } else {
             for (PlayerCharacterData m : members) {
@@ -434,7 +439,7 @@ public final class MyFactionPanelBuilder {
 
                 FlowLayout info = Containers.verticalFlow(Sizing.expand(), Sizing.content());
                 LabelComponent nLbl = Components.label(Component.literal(charName).withStyle(ChatFormatting.WHITE));
-                nLbl.maxWidth(134);
+                nLbl.maxWidth(122);
                 info.child(nLbl);
                 info.child(Components.label(
                         Component.literal(online ? "[В сети]" : "[Офлайн]")
@@ -506,6 +511,7 @@ public final class MyFactionPanelBuilder {
         logPanel.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofArgb(theme.borderSubtleArgb())));
 
         FlowLayout listCol = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        listCol.padding(Insets.of(0, 2, 0, 6));
         listCol.gap(4);
 
         if (entries.isEmpty()) {
@@ -679,16 +685,11 @@ public final class MyFactionPanelBuilder {
 
         if (isMyFaction) {
             topRow.child(createTokenActionButton(
-                    new ItemStack(Items.EMERALD),
+                    resolveRecruitDeedStack(),
                     "Жетон вербовки",
-                    "Жетон вербовки жителя\nКупить жетон на вербовку нейтрального жителя во фракцию",
+                    "Жетон вербовки\nПолучить предмет «Житель Государства» для заселения и вербовки нового жителя",
                     0xFF142A1C, 0xFF1E3E29, 0xFF3FB950,
-                    () -> openTokenStubModal(
-                            host,
-                            "Жетон вербовки жителя",
-                            "Здесь будет меню покупки жетона для вербовки нейтрального НПС жителя в вашу фракцию.\n\nФункционал покупки и управления НПС жителями находится в разработке.",
-                            0xFF3FB950
-                    )
+                    () -> openRecruitDeedModal(host, worldData)
             ));
         }
         container.child(topRow);
@@ -696,7 +697,7 @@ public final class MyFactionPanelBuilder {
 
         // Scrollable Followers List matching Population Card Design tinted by Faction Color
         FlowLayout listFlow = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
-        listFlow.padding(Insets.of(2, 6, 0, 4));
+        listFlow.padding(Insets.of(2, 6, 0, 6));
         listFlow.gap(5);
 
         int currentTotalDays = worldData != null ? Math.max(1, worldData.getTotalDays()) : 1;
@@ -846,9 +847,21 @@ public final class MyFactionPanelBuilder {
         return btn;
     }
 
-    private static void openTokenStubModal(HostCallbacks host, String title, String body, int outlineColor) {
+    private static final ResourceLocation RECRUIT_DEED_ID =
+            ResourceLocation.fromNamespaceAndPath("onetrade", "state_villager_deed");
+
+    private static ItemStack resolveRecruitDeedStack() {
+        Item item = BuiltInRegistries.ITEM.get(RECRUIT_DEED_ID);
+        if (item != Items.AIR) {
+            return new ItemStack(item);
+        }
+        return new ItemStack(Items.EMERALD);
+    }
+
+    private static void openRecruitDeedModal(HostCallbacks host, CharacterWorldData worldData) {
         if (host == null) return;
-        FlowLayout modal = Containers.verticalFlow(Sizing.fixed(290), Sizing.content());
+        int outlineColor = 0xFF3FB950;
+        FlowLayout modal = Containers.verticalFlow(Sizing.fixed(300), Sizing.content());
         modal.surface(Surface.flat(0xFF14171E).and(Surface.outline(outlineColor)));
         modal.padding(Insets.of(12));
         modal.gap(8);
@@ -858,19 +871,79 @@ public final class MyFactionPanelBuilder {
 
         FlowLayout header = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(18));
         header.verticalAlignment(VerticalAlignment.CENTER);
-        header.child(Components.label(Component.literal(title).withStyle(ChatFormatting.WHITE)));
+        header.child(Components.label(Component.literal("Жетон вербовки").withStyle(ChatFormatting.WHITE)));
         header.child(hSpacer());
         header.child(createButton("✕", 16, 16, 0xFF22262E, 0xFF353B47, outlineColor, overlay::remove));
         modal.child(header);
         modal.child(Components.box(Sizing.fill(100), Sizing.fixed(1)).color(Color.ofRgb(0xFF2E3442)));
 
-        LabelComponent bodyLbl = Components.label(Component.literal(body).withStyle(ChatFormatting.GRAY));
-        bodyLbl.maxWidth(266);
+        ItemStack deedStack = resolveRecruitDeedStack();
+        FlowLayout previewRow = Containers.horizontalFlow(Sizing.fill(100), Sizing.content());
+        previewRow.verticalAlignment(VerticalAlignment.CENTER);
+        previewRow.gap(6);
+        ItemComponent deedIcon = Components.item(deedStack);
+        deedIcon.sizing(Sizing.fixed(18), Sizing.fixed(18));
+        previewRow.child(deedIcon);
+        LabelComponent deedNameLbl = Components.label(deedStack.getHoverName().copy().withStyle(ChatFormatting.GOLD));
+        deedNameLbl.maxWidth(246);
+        previewRow.child(deedNameLbl);
+        modal.child(previewRow);
+
+        LabelComponent bodyLbl = Components.label(
+                Component.literal("Выдаёт одноразовый контракт «Житель Государства» для заселения и вербовки жителя.\nПКМ по свободной кровати и рабочей станции (или повторно по кровати — для иждивенца).")
+                        .withStyle(ChatFormatting.GRAY)
+        );
+        bodyLbl.maxWidth(274);
         modal.child(bodyLbl);
+
+        int liveCount = worldData != null ? worldData.getNpcVillagers().size() : 0;
+        OneManagerNpcBridge.VillagerSpawnCost workCost = OneManagerNpcBridge.computeVillagerSpawnCost(liveCount, true);
+        OneManagerNpcBridge.VillagerSpawnCost depCost = OneManagerNpcBridge.computeVillagerSpawnCost(liveCount, false);
+
+        FlowLayout costBox = Containers.verticalFlow(Sizing.fill(100), Sizing.content());
+        costBox.surface(Surface.flat(0xFF101319).and(Surface.outline(0xFF283440)));
+        costBox.padding(Insets.of(6));
+        costBox.gap(2);
+
+        LabelComponent costTitle = Components.label(
+                Component.literal("Стоимость при заселении (текущ. жителей: " + liveCount + "):").withStyle(ChatFormatting.WHITE)
+        );
+        costTitle.maxWidth(260);
+        costBox.child(costTitle);
+
+        LabelComponent workLbl = Components.label(
+                Component.literal("• Рабочий: " + workCost.stateBrands() + " Гос. мар. + " + workCost.sprCost() + " $PR")
+                        .withStyle(ChatFormatting.GREEN)
+        );
+        workLbl.maxWidth(260);
+        costBox.child(workLbl);
+
+        LabelComponent depLbl = Components.label(
+                Component.literal("• Иждивенец: " + depCost.stateBrands() + " Гос. мар. + " + depCost.sprCost() + " $PR")
+                        .withStyle(ChatFormatting.GRAY)
+        );
+        depLbl.maxWidth(260);
+        costBox.child(depLbl);
+
+        LabelComponent noteLbl = Components.label(
+                Component.literal("Оплата списывается при заселении жителя.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC)
+        );
+        noteLbl.maxWidth(260);
+        costBox.child(noteLbl);
+        modal.child(costBox);
 
         FlowLayout footer = Containers.horizontalFlow(Sizing.fill(100), Sizing.fixed(22));
         footer.horizontalAlignment(HorizontalAlignment.CENTER);
-        footer.child(createButton("Закрыть", 110, 20, 0xFF22262E, 0xFF2E3440, outlineColor, overlay::remove));
+        footer.gap(8);
+        footer.child(createButton(
+                "Получить предмет", 134, 20,
+                0xFF142A1C, 0xFF1E3E29, outlineColor,
+                () -> {
+                    NetworkHandler.sendToServer(new ClaimRecruitDeedC2SPacket());
+                    overlay.remove();
+                }
+        ));
+        footer.child(createButton("Отмена", 96, 20, 0xFF22262E, 0xFF2E3440, 0xFF444C5C, overlay::remove));
         modal.child(footer);
     }
 

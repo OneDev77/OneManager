@@ -205,6 +205,12 @@ public class NetworkHandler {
                 SyncFactionLogoS2CPacket::handle
         );
 
+        registrar.playToServer(
+                ClaimRecruitDeedC2SPacket.TYPE,
+                ClaimRecruitDeedC2SPacket.STREAM_CODEC,
+                ClaimRecruitDeedC2SPacket::handle
+        );
+
         OneManager.LOGGER.info("Registered network payloads for OneManager.");
     }
 
